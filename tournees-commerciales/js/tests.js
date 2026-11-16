@@ -176,7 +176,8 @@
     const stops = ordre.map((i) => ({ index: i, dureeMin: 60 }));
 
     it('propose un découpage quand une visite est à plus de 2 h aller', () => {
-      const a = R.analyserDecoupage(m, stops, P);
+      // règle de l'éloignement seule (le minimum de visites par jour a son propre test)
+      const a = R.analyserDecoupage(m, stops, Object.assign({}, P, { minVisitesParJour: 1 }));
       expect(a.propose).toBeTruthy();
       expect(a.raisons.map((x) => x.type)).toContain('eloigne');
       expect(a.nbJours).toBeGreaterThanOrEqual(2);
@@ -224,6 +225,67 @@
       const mm = R.matrix(p2, P);
       const plan = R.planifierTournee({ m: mm, stops: [{ index: 1, dureeMin: 60 }, { index: 2, dureeMin: 60 }], params: P });
       expect(R.alertes(plan, p2, P).map((a) => a.texte).join(' ')).toContain('Gironde');
+    });
+  });
+
+  // ---------------------------------------------------------------- limites logiques
+  describe('Limites logiques des tournées', () => {
+    const L = (km, jours) => D.controleLimites({ totalKm: km, visitesParJour: jours }, P);
+    it('minimum 3 visites par jour : en dessous, la tournée est bloquée', () => {
+      expect(L(100, [3]).bloquant).toBeFalsy();
+      const r = L(100, [2]);
+      expect(r.bloquant).toBeTruthy();
+      expect(r.joursIncomplets).toEqual([{ jour: 0, visites: 2, manque: 1 }]);
+      expect(L(300, [4, 2]).joursIncomplets.map((x) => x.jour)).toEqual([1]);
+    });
+    it('km par visite : vert jusqu’à 80, orange de 80 à 120, bloquant au-delà', () => {
+      expect(L(240, [3]).niveauKm).toBe('ok'); // 80 km par visite
+      expect(L(243, [3]).niveauKm).toBe('attention');
+      expect(L(360, [3]).niveauKm).toBe('attention'); // 120 km par visite
+      const r = L(363, [3]);
+      expect(r.niveauKm).toBe('bloquant');
+      expect(r.kmBloquant && r.bloquant).toBeTruthy();
+      expect(r.kmParVisite).toBeCloseTo(121);
+    });
+    it('les limites suivent les paramètres de la direction', () => {
+      const p = Object.assign({}, P, { minVisitesParJour: 2, kmParVisiteMax: 200 });
+      expect(D.controleLimites({ totalKm: 363, visitesParJour: [2] }, p).bloquant).toBeFalsy();
+    });
+    it('comptes sur le trajet : à voir, près de l’itinéraire, les plus proches d’abord', () => {
+      const info = (id, lat, lng, est) => ({ compte: { id, lat, lng }, aVoir: { est } });
+      const trajet = [{ lat: 46, lng: 0 }, { lat: 46, lng: 2 }, { lat: 46, lng: 0 }];
+      const r = D.comptesSurTrajet({
+        trajet,
+        candidats: [info('loin', 47, 1, true), info('pres', 46.05, 1, true), info('tres-pres', 46.01, 1.5, true), info('a-jour', 46.01, 1, false), info('deja', 46, 1, true)],
+        exclus: new Set(['deja']),
+        rayonKm: 15,
+      });
+      expect(r.map((x) => x.info.compte.id)).toEqual(['tres-pres', 'pres']);
+    });
+    // domicile à Poitiers, 3 visites lointaines puis 2 visites proches : découpage en 2 jours de moins de 3 visites
+    const pts = [
+      { lat: 46.58, lng: 0.34, nom: 'Poitiers' },
+      { lat: 47.99, lng: -4.1, nom: 'Quimper' },
+      { lat: 48.0, lng: -4.0, nom: 'Q2' },
+      { lat: 47.95, lng: -4.05, nom: 'Q3' },
+      { lat: 46.6, lng: 0.4, nom: 'P1' },
+    ];
+    const m = R.matrix(pts, P);
+    const stops = [1, 2, 3, 4].map((i) => ({ index: i, dureeMin: 60 }));
+    it('nuit sur place proposée seulement si chaque jour compte au moins 3 visites', () => {
+      const a = R.analyserDecoupage(m, stops, P);
+      expect(a.nbJours).toBeGreaterThanOrEqual(2);
+      expect(a.plan.jours.some((j) => j.stops.length < 3)).toBeTruthy();
+      expect(a.propose).toBeFalsy();
+      expect(a.bloqueParMinimum).toBeTruthy();
+      const sansMinimum = Object.assign({}, P, { minVisitesParJour: 1 });
+      expect(R.analyserDecoupage(m, stops, sansMinimum).propose).toBeTruthy();
+    });
+    it('découpage rééquilibré : le dernier jour reprend des visites de la veille', () => {
+      const avant = R.decouperEnJours(m, stops, Object.assign({}, P, { minVisitesParJour: 0 }));
+      const apres = R.decouperEnJours(m, stops, P);
+      expect(apres.flat().map((s) => s.index)).toEqual(avant.flat().map((s) => s.index));
+      expect(apres.at(-1).length).toBeGreaterThanOrEqual(avant.at(-1).length);
     });
   });
 
@@ -494,6 +556,16 @@
       const b = prep(t2);
       expect(t2.multiJours).toBeFalsy();
       expect(R.analyserDecoupage(b.m, b.stops, P).propose).toBeTruthy();
+    });
+    it('toutes les tournées de démonstration respectent les limites (3 visites par jour, 120 km par visite)', () => {
+      const byId = new Map(data.comptes.map((c) => [c.id, c]));
+      for (const t of data.tournees) {
+        const com = data.commerciaux.find((c) => c.id === t.commercialId);
+        const m = R.matrix([com.domicile, ...t.etapes.map((e) => byId.get(e.compteId))], P);
+        const plan = R.planifierTournee({ m, stops: t.etapes.map((e, i) => ({ index: i + 1, dureeMin: 60 })), params: P, multiJours: t.multiJours });
+        const lim = D.controleLimites({ totalKm: plan.totalKm, visitesParJour: plan.jours.map((j) => j.stops.length) }, P);
+        if (lim.bloquant) throw new Error(t.id + ' : ' + plan.jours.map((j) => j.stops.length).join('+') + ' visites, ' + Math.round(lim.kmParVisite) + ' km par visite');
+      }
     });
   });
 

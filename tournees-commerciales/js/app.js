@@ -79,12 +79,15 @@
     const plan = R.planifierTournee({ m, stops, params: p, multiJours: !!t.multiJours, prospection });
     const analyse = !t.multiJours && stops.length ? R.analyserDecoupage(m, stops, p, prospection) : null;
     const confirmes = t.etapes.filter((e) => e.confirme).length;
+    const limites = D.controleLimites({ totalKm: plan.totalKm, visitesParJour: plan.jours.map((j) => j.stops.length) }, p);
+    const tousConfirmes = t.etapes.length > 0 && confirmes === t.etapes.length;
     return {
-      com, comptes, points, m, plan, analyse,
+      com, comptes, points, m, plan, analyse, limites,
       alertes: R.alertes(plan, points, p),
       dates: R.datesJours(t.date, plan.jours.length),
       confirmes,
-      prete: t.etapes.length > 0 && confirmes === t.etapes.length,
+      tousConfirmes,
+      prete: tousConfirmes && !limites.bloquant,
     };
   }
 
@@ -119,7 +122,7 @@
   /** Ordre optimisé d'une liste de comptes depuis le domicile, avec estimation (visites, km, jours). */
   function estimer(com, ids) {
     const p = P();
-    if (!ids.length) return { visites: 0, km: 0, jours: 0, ordre: [] };
+    if (!ids.length) return { visites: 0, km: 0, jours: 0, ordre: [], visitesParJour: [], limites: D.controleLimites({ totalKm: 0, visitesParJour: [] }, p), trajet: [com.domicile] };
     const comptes = ids.map(compte);
     const m = R.matrix([com.domicile, ...comptes], p);
     const ordre = R.optimizeOrder(m.km);
@@ -127,7 +130,36 @@
     const un = R.planifierTournee({ m, stops, params: p, multiJours: false });
     const tient = un.jours[0].planning.finMin <= R.finUtileMin(p);
     const plan = tient ? un : R.planifierTournee({ m, stops, params: p, multiJours: true });
-    return { visites: ids.length, km: plan.totalKm, jours: plan.jours.length, ordre: ordre.map((i) => ids[i - 1]) };
+    const visitesParJour = plan.jours.map((j) => j.stops.length);
+    return {
+      visites: ids.length,
+      km: plan.totalKm,
+      jours: plan.jours.length,
+      ordre: ordre.map((i) => ids[i - 1]),
+      visitesParJour,
+      limites: D.controleLimites({ totalKm: plan.totalKm, visitesParJour }, p),
+      trajet: [com.domicile, ...ordre.map((i) => comptes[i - 1]), com.domicile],
+    };
+  }
+
+  /** Comptes à voir du secteur situés sur le trajet de la sélection. */
+  function surTrajet(com, ids, est) {
+    return D.comptesSurTrajet({ trajet: (est || estimer(com, ids)).trajet, candidats: mesInfos(), exclus: new Set(ids), rayonKm: P().rayonTrajetKm });
+  }
+  /**
+   * Ajoute des comptes situés sur le trajet, les plus proches de l'itinéraire d'abord,
+   * jusqu'à repasser sous le maximum de km par visite. Renvoie la nouvelle liste d'ids.
+   */
+  function completerSurTrajet(com, ids) {
+    const sel = [...ids];
+    let est = estimer(com, sel);
+    const cands = surTrajet(com, sel, est);
+    for (const x of cands) {
+      if (!est.limites.kmBloquant || sel.length - ids.length >= 10) break;
+      sel.push(x.info.compte.id);
+      est = estimer(com, sel);
+    }
+    return sel;
   }
 
   // ------------------------------------------------------------------ petits composants
@@ -162,6 +194,7 @@
   }
   function badgeStatutTournee(k) {
     if (k.prete) return '<span class="badge" style="--c:#15803d">Prête</span>';
+    if (k.tousConfirmes) return '<span class="badge" style="--c:#b45309">À compléter</span>';
     return '<span class="badge" style="--c:#b45309">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
   }
   function toast(msg) {
@@ -395,6 +428,9 @@
       : est.jours > 1
         ? 'La sélection dépasse une journée : la tournée passera sur ' + est.jours + ' jours (nuit sur place). Vous pourrez accepter ou refuser à l’étape suivante.'
         : 'La sélection tient sur une journée.';
+    const lim = est.limites;
+    const blocage = est.visites && lim.kmBloquant ? blocageKmHtml(surTrajet(com, [...p.selection], est).length, 'ajouter-trajet') : '';
+    const incomplets = est.visites ? joursIncompletsTexte(lim, est.jours > 1) : '';
     return (
       '<section class="panneau"><h2>2. Qui voir ?</h2>' +
       '<p class="aide">Départements : ' + esc([...p.departements].map(nomDep).join(', ')) + '. Les comptes les plus urgents sont en haut.</p>' +
@@ -408,7 +444,9 @@
       (p.selection.size ? '<button data-action="prep-vider">Tout décocher</button>' : '') + '</div></div>' +
       '<div class="compteur-direct' + (est.jours > 1 ? ' multi' : '') + '" role="status" aria-live="polite">' +
       '<span><b>' + U.nb(est.visites, 'visite') + '</b></span><span><b>' + U.fmtKm(est.km) + '</b> estimés</span><span><b>' + U.nb(est.jours, 'jour') + '</b></span>' +
-      '<span class="message">' + message + '</span></div>' +
+      jaugeKmHtml(lim) +
+      '<span class="message">' + message + (incomplets ? ' <span class="a-verifier">' + esc(incomplets) + '</span>' : '') + '</span></div>' +
+      blocage +
       (liste.length
         ? '<ul class="comptes-choix">' + liste.map((i) => {
             const c = i.compte;
@@ -424,9 +462,40 @@
         : '<p class="aide">Aucun compte ne correspond à ces filtres.</p>') +
       '<p class="estimation">' + mentionEstimation() + '</p>' +
       '<div class="navigation-parcours"><button data-action="prep-retour">← Retour</button>' +
-      '<button class="primaire" data-action="prep-suivant"' + (p.selection.size ? '' : ' disabled') + '>Suivant : caler les rendez-vous →</button></div>' +
+      '<button class="primaire" data-action="prep-suivant"' + (p.selection.size && !lim.kmBloquant ? '' : ' disabled') + '>Suivant : caler les rendez-vous →</button></div>' +
       '</section>'
     );
+  }
+
+  /** Jauge « km par visite » : vert jusqu'au seuil d'attention, orange jusqu'au maximum, bloquant au-delà. */
+  function jaugeKmHtml(lim) {
+    const p = P();
+    const echelle = p.kmParVisiteMax * 1.4;
+    const pos = (x) => Math.min(100, (x / echelle) * 100).toFixed(1) + '%';
+    const lib = { ok: 'rentable', attention: 'à surveiller', bloquant: 'trop de route' }[lim.niveauKm];
+    return (
+      '<div class="jauge-km niveau-' + lim.niveauKm + '" title="Km de la tournée divisés par le nombre de visites. Vert jusqu’à ' + p.kmParVisiteAttention + ' km, orange jusqu’à ' + p.kmParVisiteMax + ' km, bloquant au-delà.">' +
+      '<span class="jauge-km-lib">Km par visite</span>' +
+      '<span class="jauge-km-piste"><span class="jauge-km-val" style="width:' + pos(lim.kmParVisite) + '"></span>' +
+      '<i style="left:' + pos(p.kmParVisiteAttention) + '"></i><i style="left:' + pos(p.kmParVisiteMax) + '"></i></span>' +
+      '<b>' + (lim.visites ? U.fmtKm(lim.kmParVisite) : '–') + '</b>' + (lim.visites ? '<small>' + lib + '</small>' : '') + '</div>'
+    );
+  }
+  /** Message bloquant (rouge) quand la tournée dépasse le maximum de km par visite. */
+  function blocageKmHtml(dispo, action) {
+    return (
+      '<div class="bloquant" role="alert"><b>Tournée peu rentable : ajoutez des comptes sur le trajet (' + U.nb(dispo, 'disponible', 'disponibles') + ').</b> ' +
+      (dispo
+        ? '<button class="primaire" data-action="' + action + '">Proposer les comptes sur le trajet</button>'
+        : '<span>Aucun compte à voir près du trajet : retirez les visites les plus éloignées.</span>') +
+      '</div>'
+    );
+  }
+  function joursIncompletsTexte(lim, multi) {
+    const min = P().minVisitesParJour;
+    return lim.joursIncomplets
+      .map((x) => (multi ? 'Jour ' + (x.jour + 1) + ' : ' : '') + U.nb(x.visites, 'visite') + ', minimum ' + min + ' pour que la tournée soit prête.')
+      .join(' ');
   }
 
   /** Remplit la sélection avec les comptes à voir les plus urgents, tant que la tournée tient dans le temps disponible. */
@@ -451,8 +520,10 @@
       if (estimer(com, test).jours <= cible) sel.push(i.compte.id);
     }
     if (!sel.length && cands.length) sel.push(cands[0].compte.id);
-    p.selection = new Set(sel);
-    toast(U.nb(sel.length, 'compte présélectionné', 'comptes présélectionnés'));
+    // trop de route pour peu de visites : on complète avec les comptes à voir sur le trajet
+    const fin = estimer(com, sel).limites.kmBloquant ? completerSurTrajet(com, sel) : sel;
+    p.selection = new Set(fin);
+    toast(U.nb(fin.length, 'compte présélectionné', 'comptes présélectionnés'));
   }
 
   /** Crée ou met à jour la tournée à partir de la sélection (étape 2 → étape 3). */
@@ -501,9 +572,11 @@
       '<button class="lien danger" data-action="supprimer-tournee">Supprimer la tournée</button></div></div>' +
       '<div class="resume"><span><b>' + k.plan.nbVisites + '</b> visite' + (k.plan.nbVisites > 1 ? 's' : '') + '</span><span><b>' + U.fmtKm(k.plan.totalKm) + '</b></span>' +
       '<span><b>' + n + '</b> jour' + (n > 1 ? 's' : '') + '</span>' + (t.etapes.length ? '<span>retour prévu <b>' + U.fmtHeure(fin) + '</b></span>' : '') + '</div>' +
+      (t.etapes.length ? blocageTourneeHtml(t, k) : '') +
       (k.prete
         ? '<div class="bandeau pret">✓ Tournée prête : tous les rendez-vous sont confirmés.</div>'
-        : '<div class="bandeau discret">' + k.confirmes + ' rendez-vous confirmés sur ' + k.plan.nbVisites + '. La tournée sera prête quand tous seront confirmés.</div>') +
+        : '<div class="bandeau discret">' + k.confirmes + ' rendez-vous confirmés sur ' + k.plan.nbVisites + '. La tournée sera prête quand tous seront confirmés' +
+          (k.limites.bloquant ? ' et les limites respectées' : '') + '.</div>') +
       '<p class="estimation">' + mentionEstimation() + '</p>' +
       blocDecoupage(t, k) + alertesHtml(k.alertes) +
       (t.etapes.length ? k.plan.jours.map((j, i) => jourHtml(t, k, j, i)).join('') : '<p class="aide">Tournée vide : revenez à l’étape 2 pour choisir des comptes.</p>') +
@@ -511,6 +584,25 @@
       '<button class="primaire" data-action="prep-quitter">Terminer</button></div>' +
       '</section><div id="carte-tournee" class="carte-map haute"></div></div>'
     );
+  }
+
+  /** Un seul encart rouge : ce qui empêche la tournée d'être prête. */
+  function blocageTourneeHtml(t, k) {
+    const lim = k.limites;
+    if (!lim.bloquant) return '';
+    const ids = t.etapes.map((e) => e.compteId);
+    const lignes = [];
+    if (lim.kmBloquant) {
+      const dispo = surTrajet(k.com, ids).length;
+      lignes.push(
+        '<li><b>Tournée peu rentable : ajoutez des comptes sur le trajet (' + U.nb(dispo, 'disponible', 'disponibles') + ').</b> ' +
+        U.fmtKm(lim.kmParVisite) + ' par visite, maximum ' + U.fmtKm(P().kmParVisiteMax) + '. ' +
+        (dispo ? '<button class="primaire" data-action="ajouter-trajet-tournee">Proposer les comptes sur le trajet</button>' : 'Retirez les visites les plus éloignées.') + '</li>',
+      );
+    }
+    const incomplets = joursIncompletsTexte(lim, k.plan.jours.length > 1);
+    if (incomplets) lignes.push('<li>' + esc(incomplets) + (t.multiJours ? ' Ajoutez des comptes ou revenez à une seule journée.' : ' Ajoutez des comptes à l’étape 2.') + '</li>');
+    return '<div class="bloquant" role="alert"><b>La tournée ne peut pas encore être prête</b><ul>' + lignes.join('') + '</ul></div>';
   }
 
   function blocDecoupage(t, k) {
@@ -524,6 +616,12 @@
       );
     }
     const a = k.analyse;
+    if (a && a.bloqueParMinimum) {
+      return (
+        '<div class="bandeau info">Cette tournée pourrait passer sur ' + a.nbJours + ' jours, mais au moins un jour aurait moins de ' + p.minVisitesParJour +
+        ' visites : la nuit sur place n’est proposée que si chaque jour en compte au moins ' + p.minVisitesParJour + '. Ajoutez des comptes à l’étape 2.</div>'
+      );
+    }
     if (!a || !a.propose) return '';
     if (t.decoupageRefuse) {
       return '<div class="bandeau discret">Passage à ' + a.nbJours + ' jours refusé. <button class="lien" data-action="revoir-decoupage">Revoir la proposition</button></div>';
@@ -832,6 +930,12 @@
       ['frequenceCJours', 'Clients C : au moins une visite tous les (jours)', 'number', 1],
       ['objectifVisitesSemaine', 'Objectif de visites par semaine et par commercial', 'number', 1],
     ]],
+    ['Limites des tournées', [
+      ['minVisitesParJour', 'Visites minimum par jour de tournée', 'number', 1],
+      ['kmParVisiteAttention', 'Km par visite : orange au-delà de', 'number', 1],
+      ['kmParVisiteMax', 'Km par visite : bloquant au-delà de', 'number', 1],
+      ['rayonTrajetKm', 'Comptes « sur le trajet » : à moins de (km)', 'number', 1],
+    ]],
     ['Trajets', [
       ['margeTrajetPct', 'Marge sur les temps de trajet (%)', 'number', 1],
       ['coefRoutier', 'Coefficient routier (× vol d’oiseau)', 'number', 0.05],
@@ -1015,6 +1119,7 @@
         if (A.prep.etape === 1 && !A.prep.departements.size) break;
         if (A.prep.etape === 2) {
           if (!A.prep.selection.size) break;
+          if (estimer(commercial(A.profil.commercialId), [...A.prep.selection]).limites.kmBloquant) break;
           creerOuMajTournee();
         }
         allerEtape(A.prep.etape + 1);
@@ -1023,6 +1128,17 @@
         preselectionner();
         render();
         break;
+      case 'ajouter-trajet':
+      case 'ajouter-trajet-tournee': {
+        const com = commercial(A.profil.commercialId);
+        const avant = A.prep.etape === 3 && tournee(A.prep.tourneeId) ? tournee(A.prep.tourneeId).etapes.map((e) => e.compteId) : [...A.prep.selection];
+        const apres = completerSurTrajet(com, avant);
+        A.prep.selection = new Set(apres);
+        if (A.prep.etape === 3) creerOuMajTournee();
+        toast(U.nb(apres.length - avant.length, 'compte ajouté sur le trajet', 'comptes ajoutés sur le trajet'));
+        render();
+        break;
+      }
       case 'prep-vider':
         A.prep.selection = new Set();
         render();

@@ -100,6 +100,22 @@ window.TC = window.TC || {};
       }
     });
     if (cur.length) jours.push(cur);
+    // rééquilibrage : le dernier jour reprend des visites de la veille tant qu'il en a moins que le minimum
+    // et que la veille garde le minimum ; on s'arrête si le dernier jour ne tient plus dans le temps
+    const min = params.minVisitesParJour || 0;
+    while (jours.length >= 2) {
+      const n = jours.length;
+      const veille = jours[n - 2];
+      const dernier = jours[n - 1];
+      if (dernier.length >= min || veille.length <= min) break;
+      const essaiDernier = [veille[veille.length - 1], ...dernier];
+      const nouvelleVeille = veille.slice(0, -1);
+      const depuisDernier = nouvelleVeille[nouvelleVeille.length - 1].index;
+      const fin = routing.planifierJournee(m, depuisDernier, essaiDernier, optionsJournee(params, pros(n - 1), true)).finMin;
+      if (fin > limite) break;
+      jours[n - 2] = nouvelleVeille;
+      jours[n - 1] = essaiDernier;
+    }
     return jours;
   };
 
@@ -130,7 +146,8 @@ window.TC = window.TC || {};
    * Faut-il proposer un découpage sur plusieurs jours ?
    * Oui si une visite est à plus du seuil de route aller depuis le domicile (temps sans marge),
    * ou si la tournée sur une seule journée finit après l'heure limite de retour,
-   * et à condition que le découpage donne réellement au moins deux jours.
+   * et à condition que le découpage donne réellement au moins deux jours, chacun avec au moins
+   * `minVisitesParJour` visites (sinon `bloqueParMinimum`).
    */
   routing.analyserDecoupage = function (m, stops, params, prospection) {
     const raisons = [];
@@ -143,7 +160,17 @@ window.TC = window.TC || {};
     const fin = unJour.jours[0].planning.finMin;
     if (stops.length && fin > U.hhmmToMin(params.heureLimiteRetour)) raisons.push({ type: 'retour', finMin: fin });
     const multi = routing.planifierTournee({ m, stops, params, multiJours: true, prospection });
-    return { propose: raisons.length > 0 && multi.jours.length >= 2, raisons, nbJours: multi.jours.length, plan: multi };
+    // nuit sur place seulement si chaque jour compte assez de visites
+    const min = params.minVisitesParJour || 0;
+    const joursAssezRemplis = multi.jours.every((j) => j.stops.length >= min);
+    const possible = raisons.length > 0 && multi.jours.length >= 2;
+    return {
+      propose: possible && joursAssezRemplis,
+      bloqueParMinimum: possible && !joursAssezRemplis,
+      raisons,
+      nbJours: multi.jours.length,
+      plan: multi,
+    };
   };
 
   /**

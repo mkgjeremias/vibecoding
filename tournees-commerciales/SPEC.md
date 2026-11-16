@@ -66,7 +66,11 @@ Les données viennent uniquement des visites déclarées et des tournées prévu
   - compte important : coché, ou CA 12 mois ≥ 40 000 €.
 - **Priorité** : elle est calculée en interne pour trier les comptes et n'est jamais affichée.
 - **Calcul des tournées** : vol d'oiseau × 1,3 à 60 km/h, plus proche voisin puis 2-opt. Départ 8h00, visite de 60 min, pause 12h00–13h00, alerte de retour après 18h30, trajets majorés de 15 %, 1 h de temps libre par jour.
-- **Plusieurs jours** : proposé si une visite est à plus de 2 h de route ou si la journée finit trop tard. Le commercial accepte ou refuse. La nuit se passe dans la commune de la dernière visite.
+- **Plusieurs jours** : proposé si une visite est à plus de 2 h de route ou si la journée finit trop tard, et seulement si chaque jour compte au moins 3 visites. Le commercial accepte ou refuse. La nuit se passe dans la commune de la dernière visite.
+- **Limites logiques** (réglables par la direction) :
+  - au moins 3 visites par jour de tournée ; en dessous, la tournée ne peut pas être « prête » ;
+  - au plus 120 km par visite (km de la tournée ÷ nombre de visites) ; au-delà, l'étape « Qui voir ? » est bloquée avec le message « Tournée peu rentable : ajoutez des comptes sur le trajet (N disponibles) » et un bouton qui ajoute les comptes à voir situés à moins de 15 km de l'itinéraire ;
+  - jauge « km par visite » visible en continu à l'étape « Qui voir ? » : vert jusqu'à 80 km, orange de 80 à 120 km, bloquant au-delà.
 
 ## Contraintes
 

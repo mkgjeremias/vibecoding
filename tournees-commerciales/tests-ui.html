@@ -134,7 +134,8 @@
       const etat = TC.app.etat;
       const fc = etat.data.commerciaux.find((c) => c.secteurId === 'FC');
       verifier(etat.profil.commercialId === fc.id, 'profil par défaut : commercial FC');
-      const t2 = etat.data.tournees.filter((t) => t.commercialId === fc.id && t.id.startsWith('t_')).sort((a, b) => a.date.localeCompare(b.date))[1];
+      // tournées de démonstration uniquement (identifiant t_<commercial>_<date>)
+      const t2 = etat.data.tournees.filter((t) => t.id.startsWith('t_' + fc.id + '_')).sort((a, b) => a.date.localeCompare(b.date))[1];
       $('[data-action=prep-ouvrir][data-id="' + t2.id + '"]').click();
       verifier($('.bandeau.proposition'), 'proposition de découpage');
       $('[data-action=accepter-decoupage]').click();
@@ -148,6 +149,31 @@
       $('.comptes-choix [data-action=fiche]').click();
       verifier($('.modale') && /Activités/.test(texte('.modale')), 'fiche avec activités');
       $('.modale [data-action=fermer-fiche]').click();
+      $('[data-action=prep-quitter]').click();
+    });
+    etape('Limites : jauge km par visite, blocage, comptes sur le trajet', () => {
+      const etat = TC.app.etat;
+      const com = etat.data.commerciaux.find((c) => c.id === etat.profil.commercialId);
+      $('[data-action=prep-nouvelle]').click();
+      const deps = $$('[data-action=prep-dep]').map((x) => x.value);
+      deps.forEach((v) => changer($('[data-action=prep-dep][value="' + v + '"]'), true));
+      $('[data-action=prep-suivant]').click();
+      verifier($('.jauge-km'), 'jauge km par visite visible');
+      verifier(texte('.jauge-km b') === '–', 'jauge vide sans sélection');
+      // un seul compte, le plus éloigné du domicile (hors Corse) : trop de route pour une visite
+      const loin = $$('[data-action=prep-compte]')
+        .map((x) => etat.data.comptes.find((c) => c.id === x.value))
+        .filter((c) => !TC.geo.estCorse(c))
+        .sort((a, b) => TC.geo.haversineKm(com.domicile, b) - TC.geo.haversineKm(com.domicile, a))[0];
+      changer($('[data-action=prep-compte][value="' + loin.id + '"]'), true);
+      verifier($('.jauge-km.niveau-bloquant'), 'jauge au niveau bloquant');
+      verifier($$('.bloquant[role=alert]').length === 1, 'un seul message rouge');
+      verifier(/Tournée peu rentable : ajoutez des comptes sur le trajet \(\d+ disponibles?\)/.test(texte('.bloquant[role=alert]')), 'message : ' + texte('.bloquant[role=alert]'));
+      verifier($('[data-action=prep-suivant]').disabled, 'Suivant bloqué');
+      if ($('[data-action=ajouter-trajet]')) {
+        $('[data-action=ajouter-trajet]').click();
+        verifier($$('.comptes-choix li.choisi').length > 1, 'comptes du trajet ajoutés');
+      }
       $('[data-action=prep-quitter]').click();
     });
     etape('Ma tournée : jour par jour, compte-rendu enregistré', () => {

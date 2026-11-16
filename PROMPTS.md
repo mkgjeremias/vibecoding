@@ -78,3 +78,7 @@ commit
 ## 2026-11-16
 
 oui (push sur GitHub)
+
+## 2026-11-16
+
+Lot correctif, à traiter avec la boucle habituelle (planifier, valider, coder, vérifier, commit), trois sous-lots, un commit chacun. A. Limites logiques réglables (min. 3 visites par jour pour « prête », max. 120 km par visite avec blocage et proposition de comptes sur le trajet, nuit sur place seulement si chaque jour a 3 visites, jauge km/visite verte ≤ 80, orange 80–120, bloquante au-delà ; tests). B. Hiérarchie visuelle des alertes (rouge = bloquant une seule fois, orange regroupé dans « N points à vérifier » repliable, gris = info, raisons en texte neutre avec icône, estuaire/mer en icône sur l'étape avec détail au survol, cartes en échelle de bleus, badge « Le plus chargé » bleu, RDV décalé en texte orange discret). C. Pilotage direction réordonné (filtres avec comparaison période précédente, 6 tuiles avec évolution, graphique visites/semaine sur 8 semaines avec objectif, barre empilée des résultats, activités portefeuille vs visites, barres horizontales par commercial avec clic vers le détail, carte des secteurs en bleus ; pas de rouge ; graphiques Recharts ; tests CA à risque, taux de transformation, temps chez les clients).

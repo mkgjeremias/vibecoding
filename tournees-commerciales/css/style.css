@@ -253,9 +253,8 @@ button.grand { padding: 12px 20px; font-size: 16px; }
 .filtres-ligne .actions { margin-left: auto; }
 .compteur-direct {
   position: sticky; top: 56px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px;
-  background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 15px;
+  background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 15px;
 }
-.compteur-direct.multi { background: #fff7ed; border-color: #fdba74; }
 .compteur-direct .message { font-size: 13.5px; color: #334155; flex-basis: 100%; }
 .comptes-choix { list-style: none; padding: 0; margin: 0; }
 .comptes-choix li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--bord); }
@@ -271,6 +270,22 @@ button.grand { padding: 12px 20px; font-size: 16px; }
 .etape .boutons { flex-direction: column; align-items: flex-end; gap: 4px; }
 .boutons button.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
 .fleches { display: flex; gap: 3px; }
+
+/* ---------- limites logiques : jauge km par visite et encart bloquant */
+.jauge-km { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; font-size: 13.5px; --niveau: var(--ok); }
+.jauge-km.niveau-attention { --niveau: var(--attention); }
+.jauge-km.niveau-bloquant { --niveau: var(--danger); }
+.jauge-km-lib { color: var(--discret); white-space: nowrap; }
+.jauge-km-piste { position: relative; flex: 1; min-width: 80px; height: 10px; background: #e2e8f0; border-radius: 5px; }
+.jauge-km-val { position: absolute; inset: 0 auto 0 0; background: var(--niveau); border-radius: 5px; }
+.jauge-km-piste i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #475569; }
+.jauge-km b { color: var(--niveau); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jauge-km small { color: var(--niveau); }
+.bloquant { background: #fef2f2; border: 1px solid #fca5a5; color: #7f1d1d; border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+.bloquant ul { margin: 6px 0 0; padding-left: 20px; }
+.bloquant li + li { margin-top: 4px; }
+.bloquant button { margin: 6px 0 0; }
+.a-verifier { color: var(--attention); }
 
 /* ---------- pilotage */
 .pilotage .filtres-ligne { margin: 0 0 14px; }

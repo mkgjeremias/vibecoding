@@ -436,33 +436,95 @@ window.TC = window.TC || {};
         modifieeLe: creeLe,
       }, extra || {}));
     };
+    // les tournées de démonstration respectent les limites logiques (visites par jour, km par visite)
+    const PT = Object.assign({}, TC.domain.PARAMETRES_DEFAUT, parametres || {});
+    const evaluer = (com, groupe, multiJours) => {
+      const { order } = ordonner(com.domicile, groupe.map((g) => g.compte));
+      const m = TC.routing.matrix([com.domicile, ...order.map((i) => groupe[i - 1].compte)], PT);
+      const stops = order.map((_, i) => ({ index: i + 1, dureeMin: PT.dureeRdvMin }));
+      const plan = TC.routing.planifierTournee({ m, stops, params: PT, multiJours });
+      const lim = (p) => TC.domain.controleLimites({ totalKm: p.totalKm, visitesParJour: p.jours.map((j) => j.stops.length) }, PT);
+      const analyse = multiJours ? null : TC.routing.analyserDecoupage(m, stops, PT);
+      return { plan, limites: lim(plan), analyse, limitesDecoupage: analyse ? lim(analyse.plan) : null };
+    };
+    const tientUnJour = (v) => !v.limites.bloquant && v.plan.jours[0].planning.finMin <= TC.routing.finUtileMin(PT);
     commerciaux.forEach((com, ci) => {
       const sec = S.SECTEURS[ci];
       const mine = [...etats.values()].filter((e) => e.compte.commercialId === com.id && e.compte.nature === 'client' && !e.delaisseApres);
       const classes = mine.map((e) => ({ e, u: urgence(e, t0) })).sort((a, b) => b.u - a.u);
       const pris = new Set();
-      const grappe = (ancre, rayon, n) => {
-        const g = [ancre, ...classes.filter((x) => x.e !== ancre && !pris.has(x.e) && TC.geo.haversineKm(x.e.compte, ancre.compte) < rayon).slice(0, n - 1).map((x) => x.e)];
-        g.forEach((x) => pris.add(x));
-        return g;
+      // l'ancre est le compte le plus urgent ; on l'entoure de ses voisins les plus proches
+      const autour = (ancre, rayon, n, exclus) => {
+        const d = (x) => TC.geo.haversineKm(x.e.compte, ancre.compte);
+        const voisins = classes.filter((x) => x.e !== ancre && !pris.has(x.e) && !(exclus && exclus.has(x.e)) && d(x) < rayon);
+        return [ancre, ...voisins.sort((a, b) => d(a) - d(b)).slice(0, n - 1).map((x) => x.e)];
+      };
+      /** Premier groupe de n comptes autour d'une ancre qui satisfait `accepte`, en élargissant le rayon si besoin. */
+      const chercher = (ancres, rayon, n, accepte) => {
+        for (const f of [1, 1.5, 2, 3]) {
+          for (const a of ancres) {
+            if (pris.has(a.e)) continue;
+            const g = autour(a.e, rayon * f, n);
+            if (g.length === n && accepte(g)) {
+              g.forEach((x) => pris.add(x));
+              return g;
+            }
+          }
+        }
+        throw new Error('Données de démonstration : aucune tournée possible pour ' + sec.id);
       };
       if (sec.type === 'etendu') {
         // 1) tournée lointaine sur plusieurs jours, déjà acceptée (nuit sur place), rendez-vous confirmés
         // 2) tournée mêlant visites proches et lointaines, en préparation : l'outil propose un découpage
         const horsCorse = classes.filter((x) => !TC.geo.estCorse(x.e.compte));
-        const loin = horsCorse.filter((x) => TC.geo.haversineKm(com.domicile, x.e.compte) > 130);
         const dist = (x) => TC.geo.haversineKm(com.domicile, x.e.compte);
+        const loin = horsCorse.filter((x) => dist(x) > 130);
         const proche = horsCorse.slice().sort((a, b) => dist(a) - dist(b));
-        const g1 = grappe(loin[0].e, 60, 7);
+        const okMulti = (g) => {
+          const v = evaluer(com, g, true);
+          return v.plan.jours.length >= 2 && !v.limites.bloquant;
+        };
+        let g1 = null;
+        for (const n of [7, 6, 8]) {
+          try {
+            g1 = chercher(loin, 60, n, okMulti);
+            break;
+          } catch (e) {
+            /* taille suivante */
+          }
+        }
+        if (!g1) throw new Error('Données de démonstration : pas de tournée sur plusieurs jours pour ' + sec.id);
         nouvelleTournee(com, jour1, g1, g1.length, { multiJours: true });
-        const reste = loin.filter((x) => !pris.has(x.e));
-        nouvelleTournee(com, jourSemaineSuivante, [...grappe(proche[0].e, 50, 3), ...grappe(reste[0].e, 60, 3)], 0);
+        let g2 = null;
+        const essais = [[3, 3], [3, 4], [2, 4], [4, 3], [3, 5], [4, 4]];
+        for (const [nPres, nLoin] of essais) {
+          for (const pr of proche.slice(0, 10)) {
+            if (g2) break;
+            const pres = autour(pr.e, 50, nPres);
+            if (pres.length < nPres) continue;
+            const ex = new Set(pres);
+            for (const lo of loin.slice(0, 40)) {
+              if (pris.has(lo.e) || ex.has(lo.e)) continue;
+              const lointains = autour(lo.e, 60, nLoin, ex);
+              if (lointains.length < nLoin) continue;
+              const v = evaluer(com, [...pres, ...lointains], false);
+              if (v.analyse.propose && !v.limitesDecoupage.bloquant) {
+                g2 = [...pres, ...lointains];
+                break;
+              }
+            }
+          }
+          if (g2) break;
+        }
+        if (!g2) throw new Error('Données de démonstration : pas de tournée à découper pour ' + sec.id);
+        g2.forEach((x) => pris.add(x));
+        nouvelleTournee(com, jourSemaineSuivante, g2, 0);
       } else {
         const r1 = RAYON_JOURNEE[sec.type];
-        const g1 = grappe(classes[0].e, r1, 5);
+        const n = sec.type === 'urbain' ? 5 : 4;
+        const g1 = chercher(classes, r1, n, (g) => tientUnJour(evaluer(com, g, false)));
         nouvelleTournee(com, jour1, g1, g1.length);
-        const suivant = classes.find((x) => !pris.has(x.e));
-        nouvelleTournee(com, jourSemaineSuivante, grappe(suivant.e, r1, 5), 2);
+        nouvelleTournee(com, jourSemaineSuivante, chercher(classes, r1, n, (g) => tientUnJour(evaluer(com, g, false))), 2);
       }
     });
 

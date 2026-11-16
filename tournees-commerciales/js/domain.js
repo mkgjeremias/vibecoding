@@ -37,6 +37,11 @@ window.TC = window.TC || {};
     tempsLibreMin: 60,
     // tournées sur plusieurs jours
     seuilAllerMultiJoursMin: 120,
+    // limites logiques d'une tournée
+    minVisitesParJour: 3,
+    kmParVisiteAttention: 80,
+    kmParVisiteMax: 120,
+    rayonTrajetKm: 15,
     // fréquence de visite par potentiel (jours) : A 6 semaines, B 3 mois, C 6 mois
     frequenceAJours: 42,
     frequenceBJours: 91,
@@ -251,6 +256,40 @@ window.TC = window.TC || {};
       out.push({ info, distanceKm: d * (a.coefRoutier || 1.3), score: D.prioriser(info, a.today).score });
     }
     return out.sort((x, y) => y.score - x.score || x.distanceKm - y.distanceKm).slice(0, a.max || 5);
+  };
+
+  // ---------- limites logiques d'une tournée
+  /**
+   * Contrôle une tournée : au moins `minVisitesParJour` visites chaque jour, au plus `kmParVisiteMax` km par visite.
+   * @param a { totalKm, visitesParJour: [nombre de visites du jour 1, du jour 2, …] }
+   * @returns { visites, kmParVisite, niveauKm: ok|attention|bloquant, joursIncomplets: [{ jour, visites, manque }],
+   *            kmBloquant, bloquant }
+   */
+  D.controleLimites = function (a, p) {
+    const visites = a.visitesParJour.reduce((s, n) => s + n, 0);
+    const kmParVisite = visites ? a.totalKm / visites : 0;
+    const niveauKm = !visites ? 'ok' : kmParVisite > p.kmParVisiteMax ? 'bloquant' : kmParVisite > p.kmParVisiteAttention ? 'attention' : 'ok';
+    const joursIncomplets = a.visitesParJour
+      .map((n, jour) => ({ jour, visites: n, manque: Math.max(0, (p.minVisitesParJour || 0) - n) }))
+      .filter((x) => x.manque > 0);
+    const kmBloquant = niveauKm === 'bloquant';
+    return { visites, kmParVisite, niveauKm, joursIncomplets, kmBloquant, bloquant: kmBloquant || joursIncomplets.length > 0 };
+  };
+
+  /**
+   * Comptes à voir situés près du trajet (à moins de `rayonKm` à vol d'oiseau de la ligne domicile → visites → domicile),
+   * les plus proches du trajet d'abord.
+   * @param a { trajet: [{ lat, lng }], candidats: infos, exclus: Set d'ids, rayonKm }
+   */
+  D.comptesSurTrajet = function (a) {
+    const out = [];
+    for (const info of a.candidats) {
+      const c = info.compte;
+      if (a.exclus.has(c.id) || !info.aVoir || !info.aVoir.est) continue;
+      const d = TC.geo.distancePointPolylineKm(c, a.trajet);
+      if (d <= a.rayonKm) out.push({ info, distanceKm: d });
+    }
+    return out.sort((x, y) => x.distanceKm - y.distanceKm);
   };
 
   // ---------- indicateurs du pilotage (direction)
