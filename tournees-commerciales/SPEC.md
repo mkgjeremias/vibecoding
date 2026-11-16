@@ -44,6 +44,8 @@ FC est un découpage provisoire et très étendu. Il sert de démonstration des 
 2. **Qui voir ?** Les comptes triés par priorité, filtrables par activité et par type. Chaque compte affiche sa raison en clair, sans score. Une présélection automatique remplit le temps disponible. Un compteur suit en direct les visites, les km et les jours.
 3. **Caler les rendez-vous.** Itinéraire par jour, heure à proposer, téléphone et bouton « Rendez-vous confirmé ». Glisser-déposer possible, créneau prospection en option. La tournée est « prête » quand tous les rendez-vous sont confirmés.
 
+**Alertes** : rouge seulement pour ce qui bloque, en un seul encart. Orange pour ce qui est à vérifier, regroupé dans un encart repliable « N points à vérifier ». Gris pour l'information. Les trajets par la mer ou à travers un estuaire sont signalés par une icône sur l'étape concernée, avec le détail au survol. Un rendez-vous décalé est signalé par un court texte orange sous l'étape. Les cartes utilisent une échelle de bleus.
+
 **Ma tournée** (mobile) : les visites jour par jour, puis un compte-rendu rapide (résultat, prochaine action, date de relance, note).
 
 ## Pilotage direction

@@ -71,6 +71,8 @@
       verifier(totaux.every((v, i) => i === 0 || v <= totaux[i - 1]), 'tri décroissant');
       verifier($('[data-action=prep-suivant]').disabled, 'Suivant désactivé sans département');
       verifier($$('#carte-prep .pin-dep').length > 5, 'carte des départements');
+      verifier(/--fond:#(dbeafe|93c5fd|3b82f6|1d4ed8|1e3a8a)/.test($('#carte-prep .pin-dep span').getAttribute('style')), 'carte en échelle de bleus');
+      verifier($('.departements li.plus-charge .badge').getAttribute('style').includes('#1d4ed8'), 'badge « Le plus chargé » en bleu');
       changer($('[data-action=prep-dep]'), true);
       verifier(!$('[data-action=prep-suivant]').disabled, 'Suivant activé');
       $('[data-action=prep-suivant]').click();
@@ -79,6 +81,8 @@
       verifier(texte('.etapes-parcours .en-cours').includes('Qui voir'), 'étape 2');
       verifier($$('.comptes-choix li').length > 0, 'comptes proposés');
       verifier($('.raisons'), 'raisons affichées');
+      verifier($('.raisons .raison .icone'), 'chaque raison a une icône');
+      verifier(getComputedStyle($('.raisons')).color === 'rgb(100, 116, 139)', 'raisons en texte secondaire : ' + getComputedStyle($('.raisons')).color);
       verifier(!/pts|score/i.test(texte('.comptes-choix')), 'aucun score affiché');
       const n = $$('.comptes-choix li').length;
       changer($('[data-action=prep-activite]'), 'industrie');
@@ -103,18 +107,23 @@
       while ($('[data-action=confirmer-rdv]:not(.ok)')) $('[data-action=confirmer-rdv]:not(.ok)').click();
       verifier($('.bandeau.pret'), 'tournée prête quand tout est confirmé');
       verifier($('.estimation'), 'mention estimation');
+      // hiérarchie : rien de rouge sur une tournée prête, « à vérifier » regroupé dans un encart repliable
+      verifier(!$('[role=alert]'), 'aucun message bloquant');
+      const encarts = $$('.encart-a-verifier');
+      verifier(encarts.length <= 1, 'un seul encart à vérifier');
+      if (encarts.length) verifier(encarts[0].tagName === 'DETAILS' && /^\d+ points? à vérifier$/.test(encarts[0].querySelector('summary').textContent), 'encart repliable');
     });
     etape('Étape 3 : déplacement, durée, prospection, retour à l’étape 2', () => {
       if ($$('.etape').length > 1) {
         const premier = texte('.etape .titre');
         $('[data-action=descendre][data-i="0"]').click();
         verifier($$('.etape .titre')[1].textContent === premier, 'visite déplacée');
-        verifier($('.etape .alerte-ligne'), 'avertissement : heure confirmée décalée');
+        verifier($('.etape .decale'), 'avertissement : heure confirmée décalée');
       }
       // les rendez-vous sont confirmés : l'heure affichée reste celle convenue, l'écart est signalé
       const premier = $('.etape');
       changer($('[data-action=duree][data-i="0"]'), '180');
-      verifier($$('.etape').length === 1 || $$('.etape .alerte-ligne').length >= 1, 'horaires recalculés, écart signalé');
+      verifier($$('.etape').length === 1 || $$('.etape .decale').length >= 1, 'horaires recalculés, écart signalé');
       // une visite non confirmée affiche l'heure recalculée
       const dernier = $$('[data-action=confirmer-rdv]').at(-1);
       const iDernier = dernier.dataset.i;

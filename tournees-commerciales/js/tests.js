@@ -224,7 +224,18 @@
       const p2 = [{ lat: 44.92, lng: -0.24, nom: 'Libourne' }, { lat: 45.624, lng: -1.029, nom: 'Royan' }, { lat: 45.51, lng: -1.12, nom: 'Soulac-sur-Mer' }];
       const mm = R.matrix(p2, P);
       const plan = R.planifierTournee({ m: mm, stops: [{ index: 1, dureeMin: 60 }, { index: 2, dureeMin: 60 }], params: P });
-      expect(R.alertes(plan, p2, P).map((a) => a.texte).join(' ')).toContain('Gironde');
+      const alertes = R.alertes(plan, p2, P);
+      expect(alertes.map((a) => a.texte).join(' ')).toContain('Gironde');
+      // rattachée au trajet Royan → Soulac (étape 2 du jour 1), niveau « à vérifier » et non bloquant
+      const e = alertes.find((a) => a.type === 'estuaire');
+      expect([e.niveau, e.jour, e.de, e.vers]).toEqual(['verifier', 0, 1, 2]);
+    });
+    it('les alertes ne sont jamais bloquantes : à vérifier ou information', () => {
+      const pts = [{ lat: 46.17, lng: 1.87, nom: 'Guéret' }, { lat: 41.93, lng: 8.74, nom: 'Ajaccio' }];
+      const plan = R.planifierTournee({ m: R.matrix(pts, P), stops: [{ index: 1, dureeMin: 60 }], params: P });
+      const alertes = R.alertes(plan, pts, P);
+      expect(alertes.filter((a) => a.type === 'mer').length).toBe(2); // aller et retour
+      for (const a of alertes) expect(['verifier', 'info']).toContain(a.niveau);
     });
   });
 

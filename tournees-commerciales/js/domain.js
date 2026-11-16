@@ -72,8 +72,11 @@ window.TC = window.TC || {};
   D.STATUT_DEVIS_LABEL = { en_cours: 'En cours', accepte: 'Accepté', refuse: 'Refusé' };
   D.STATUTS = ['client_actif', 'client_risque', 'prospect_chaud', 'prospect_froid'];
   D.STATUT_LABEL = { client_actif: 'Client actif', client_risque: 'Client à risque', prospect_chaud: 'Prospect chaud', prospect_froid: 'Prospect froid' };
-  /** Bleu / rouge / orange / gris : distinguables en extérieur et pour les daltoniens. */
-  D.STATUT_COULEUR = { client_actif: '#1d4ed8', client_risque: '#dc2626', prospect_chaud: '#ea580c', prospect_froid: '#64748b' };
+  /**
+   * Bleu / orange / sarcelle / gris. Le rouge est réservé à ce qui bloque :
+   * un client à risque est « à vérifier » (orange), un prospect chaud est une opportunité.
+   */
+  D.STATUT_COULEUR = { client_actif: '#1d4ed8', client_risque: '#b45309', prospect_chaud: '#0f766e', prospect_froid: '#64748b' };
 
   D.DEPARTEMENTS = {
     '01': 'Ain', '02': 'Aisne', '03': 'Allier', '04': 'Alpes-de-Haute-Provence', '05': 'Hautes-Alpes', '06': 'Alpes-Maritimes',
@@ -177,30 +180,35 @@ window.TC = window.TC || {};
    */
   D.aVoir = function (info, p, today) {
     const c = info.compte;
-    const r = { retard: false, risque: false, devis: false, chaud: false, raisons: [] };
+    // raisons : textes en clair ; details : mêmes textes avec leur type (pour l'icône affichée)
+    const r = { retard: false, risque: false, devis: false, chaud: false, raisons: [], details: [] };
+    const ajouter = (type, texte) => {
+      r.raisons.push(texte);
+      r.details.push({ type, texte });
+    };
     const actif = c.etape !== 'perdu' && c.etape !== 'gagne';
     if (!actif) return Object.assign(r, { est: false });
     const j = U.joursDepuis(info.derniereVisite, today);
     if (c.nature === 'client') {
       if (j > D.frequenceJours(c, p)) {
         r.retard = true;
-        r.raisons.push(j === Infinity ? 'jamais vu' : 'pas vu depuis ' + D.dureeEnClair(j));
+        ajouter('retard', j === Infinity ? 'jamais vu' : 'pas vu depuis ' + D.dureeEnClair(j));
       }
       if (info.statut === 'client_risque') {
         r.risque = true;
         const b = D.baisseCA(info, p);
-        if (b > p.seuilBaisseCAPct / 100) r.raisons.push('CA en baisse de ' + Math.round(b * 100) + ' %');
-        else if (!r.retard) r.raisons.push('client à risque');
+        if (b > p.seuilBaisseCAPct / 100) ajouter('risque', 'CA en baisse de ' + Math.round(b * 100) + ' %');
+        else if (!r.retard) ajouter('risque', 'client à risque');
       }
     }
     if (info.devisEnCours.length) {
       r.devis = true;
       const total = info.devisEnCours.reduce((s, d) => s + d.montantHT, 0);
-      r.raisons.push((info.devisEnCours.length > 1 ? info.devisEnCours.length + ' devis' : 'devis') + ' de ' + U.fmtEuro(total) + ' en attente');
+      ajouter('devis', (info.devisEnCours.length > 1 ? info.devisEnCours.length + ' devis' : 'devis') + ' de ' + U.fmtEuro(total) + ' en attente');
     }
     if (info.statut === 'prospect_chaud') {
       r.chaud = true;
-      r.raisons.push(c.etape === 'rdv_obtenu' ? 'prospect chaud, rendez-vous obtenu' : 'prospect chaud');
+      ajouter('chaud', c.etape === 'rdv_obtenu' ? 'prospect chaud, rendez-vous obtenu' : 'prospect chaud');
     }
     r.est = r.retard || r.risque || r.devis || r.chaud;
     return r;

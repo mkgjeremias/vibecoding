@@ -7,7 +7,7 @@
   'use strict';
   const U = TC.util, R = TC.routing, D = TC.domain, esc = U.esc;
   const CLE_PROFIL = 'tournees-commerciales.profil';
-  const COULEURS_JOURS = ['#1d4ed8', '#c2410c', '#15803d', '#7c3aed', '#be185d'];
+  const COULEURS_JOURS = ['#1d4ed8', '#0f766e', '#7c3aed', '#be185d', '#0369a1'];
   const ETAPES_PREP = ['Où aller ?', 'Qui voir ?', 'Caler les rendez-vous'];
 
   const A = {
@@ -177,9 +177,32 @@
       p.vitesseMoyenneKmh + ' km/h, trajets majorés de ' + p.margeTrajetPct + ' %).'
     );
   }
+  /*
+   * Hiérarchie des alertes : rouge = bloquant (un seul encart, voir blocageTourneeHtml),
+   * orange = à vérifier (un encart repliable), gris = information.
+   * Les trajets par la mer ou à travers un estuaire sont signalés par une icône sur l'étape concernée.
+   */
+  const ALERTES_TRAJET = ['mer', 'estuaire', 'nuit-estuaire'];
+  function aVerifierHtml(textes) {
+    if (!textes.length) return '';
+    return (
+      '<details class="encart-a-verifier"><summary>' + U.nb(textes.length, 'point à vérifier', 'points à vérifier') + '</summary>' +
+      '<ul>' + textes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></details>'
+    );
+  }
   function alertesHtml(alertes) {
-    if (!alertes.length) return '';
-    return '<ul class="alertes">' + alertes.map((a) => '<li class="' + a.niveau + '">' + esc(a.texte) + '</li>').join('') + '</ul>';
+    const generales = alertes.filter((a) => !ALERTES_TRAJET.includes(a.type));
+    const infos = generales.filter((a) => a.niveau === 'info');
+    return (
+      aVerifierHtml(generales.filter((a) => a.niveau === 'verifier').map((a) => a.texte)) +
+      (infos.length ? '<ul class="infos">' + infos.map((a) => '<li>' + esc(a.texte) + '</li>').join('') + '</ul>' : '')
+    );
+  }
+  /** Icône ⚠ avec le détail au survol, pour un trajet ou une nuit à vérifier. */
+  function iconesTrajet(alertes) {
+    return alertes
+      .map((a) => '<span class="icone-trajet" tabindex="0" role="img" title="' + esc(a.texte) + '" aria-label="' + esc(a.texte) + '">⚠</span>')
+      .join('');
   }
   function libelleJour(iso) {
     const s = U.fmtDateLongue(iso);
@@ -187,15 +210,18 @@
   }
   const telLien = (t) => '<a href="tel:' + esc(t.replace(/\s/g, '')) + '">' + esc(t) + '</a>';
   const pct = (x) => Math.round(x * 100) + ' %';
+  /** Raisons en texte neutre, chacune précédée d'une icône. */
+  const ICONES_RAISON = { retard: '⏱', risque: '↘', devis: '€', chaud: '★' };
+  const raisonIcone = (icone, texte) => '<span class="raison"><span class="icone" aria-hidden="true">' + icone + '</span>' + esc(texte) + '</span>';
   function raisonsHtml(info) {
     const a = info.aVoir;
-    if (a && a.est) return '<span class="raisons">' + esc(a.raisons.join(' · ')) + '</span>';
-    return '<span class="raisons a-jour">à jour (vu ' + esc(U.fmtAnciennete(info.derniereVisite, A.today)) + ')</span>';
+    if (a && a.est) return '<span class="raisons">' + a.details.map((d) => raisonIcone(ICONES_RAISON[d.type], d.texte)).join('') + '</span>';
+    return '<span class="raisons a-jour">' + raisonIcone('✓', 'à jour (vu ' + U.fmtAnciennete(info.derniereVisite, A.today) + ')') + '</span>';
   }
   function badgeStatutTournee(k) {
     if (k.prete) return '<span class="badge" style="--c:#15803d">Prête</span>';
     if (k.tousConfirmes) return '<span class="badge" style="--c:#b45309">À compléter</span>';
-    return '<span class="badge" style="--c:#b45309">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
+    return '<span class="badge" style="--c:#64748b">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
   }
   function toast(msg) {
     const el = document.getElementById('toast');
@@ -269,10 +295,11 @@
     const e = centresDep.get(d);
     return e ? { lat: e.lat / e.n, lng: e.lng / e.n } : null;
   }
-  /** Couleur d'intensité (jaune pâle → orange brûlé) pour une part entre 0 et 1. */
-  function couleurCharge(t) {
-    const pal = ['#fef3c7', '#fcd34d', '#f59e0b', '#ea580c', '#9a3412'];
-    return pal[Math.min(pal.length - 1, Math.floor(Math.max(0, t) * pal.length))];
+  /** Échelle de bleus (pâle → foncé) pour une part entre 0 et 1 : variables CSS --fond et --encre. */
+  function styleCharge(t) {
+    const pal = ['#dbeafe', '#93c5fd', '#3b82f6', '#1d4ed8', '#1e3a8a'];
+    const i = Math.min(pal.length - 1, Math.floor(Math.max(0, t) * pal.length));
+    return '--fond:' + pal[i] + ';--encre:' + (i >= 2 ? '#fff' : '#0f172a');
   }
 
   // ================================================================== PRÉPARER
@@ -359,12 +386,12 @@
       '<ul class="departements">' + lignes.map((c, i) =>
         '<li class="' + (p.departements.has(c.departement) ? 'choisi' : '') + (i === 0 && c.aVoir ? ' plus-charge' : '') + '">' +
         '<label><input type="checkbox" data-action="prep-dep" value="' + c.departement + '"' + (p.departements.has(c.departement) ? ' checked' : '') + '>' +
-        '<span class="dep-nom">' + esc(nomDep(c.departement)) + (i === 0 && c.aVoir ? ' <span class="badge" style="--c:#9a3412">Le plus chargé</span>' : '') + '</span>' +
-        '<span class="dep-total" style="--fond:' + couleurCharge(max ? c.aVoir / max : 0) + '">' + c.aVoir + '</span></label>' +
+        '<span class="dep-nom">' + esc(nomDep(c.departement)) + (i === 0 && c.aVoir ? ' <span class="badge" style="--c:#1d4ed8">Le plus chargé</span>' : '') + '</span>' +
+        '<span class="dep-total" style="' + styleCharge(max ? c.aVoir / max : 0) + '">' + c.aVoir + '</span></label>' +
         '<div class="dep-detail">' + (c.aVoir ? esc(detail(c)) : 'Rien d’urgent') + ' <span class="meta">· ' + U.nb(c.comptes, 'compte') + '</span></div></li>').join('') +
       '</ul>' +
       '<label class="champ-date">Date de début <input type="date" data-action="prep-date" value="' + p.date + '"></label>' +
-      (U.estJourTournee(U.parseDay(p.date)) ? '' : '<p class="alerte-ligne">Les tournées ont lieu du mardi au vendredi (lundi au bureau).</p>') +
+      (U.estJourTournee(U.parseDay(p.date)) ? '' : '<p class="a-verifier-ligne">Les tournées ont lieu du mardi au vendredi (lundi au bureau).</p>') +
       '<div class="navigation-parcours"><span></span><button class="primaire" data-action="prep-suivant"' + (p.departements.size ? '' : ' disabled') + '>Suivant : qui voir ? →</button></div>' +
       '</section><div id="carte-prep" class="carte-map haute"></div></div>'
     );
@@ -387,7 +414,7 @@
       L.marker(ll(ctr), {
         icon: L.divIcon({
           className: 'pin-dep' + (choisi ? ' choisi' : ''),
-          html: '<span style="--fond:' + couleurCharge(c.aVoir / max) + '"><b>' + c.aVoir + '</b><small>' + c.departement + '</small></span>',
+          html: '<span style="' + styleCharge(c.aVoir / max) + '"><b>' + c.aVoir + '</b><small>' + c.departement + '</small></span>',
           iconSize: [taille, taille],
         }),
       })
@@ -646,6 +673,7 @@
     const p = P();
     const multi = k.plan.jours.length > 1;
     const depuis = j.planning.depuis === 0 ? 'du domicile' : 'de ' + esc(k.points[j.planning.depuis].nom);
+    const trajets = k.alertes.filter((a) => ALERTES_TRAJET.includes(a.type) && a.jour === n);
     let html =
       '<div class="jour"' + (multi ? ' style="--jour:' + COULEURS_JOURS[n % COULEURS_JOURS.length] + '"' : '') + '>' +
       '<h3>' + (multi ? 'Jour ' + (n + 1) + ' · ' : '') + esc(libelleJour(k.dates[n])) + '</h3>' +
@@ -667,8 +695,8 @@
         '<div class="heure"><b>' + U.fmtHeure(e.confirme && e.heureConfirmee != null ? e.heureConfirmee : s.debutRdvMin) + '</b><small>' + (e.confirme ? 'RDV confirmé' : 'heure à proposer') + '</small></div>' +
         '<div class="corps"><button class="lien titre" data-action="fiche" data-id="' + c.id + '">' + esc(c.raisonSociale) + '</button>' +
         '<div class="meta">' + esc(c.commune) + ' · ' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' · ' + telLien(c.contact.telephone) + '</div>' +
-        '<div class="meta">' + raisonsHtml(info) + ' · trajet ' + U.fmtKm(s.legKm) + ', ' + U.fmtDuree(s.legMin) + '</div>' +
-        (decale ? '<div class="alerte-ligne">L’ordre a changé : l’heure calculée est maintenant ' + U.fmtHeure(s.debutRdvMin) + '. Rappelez le client ou remettez la visite à sa place.</div>' : '') +
+        '<div class="meta">' + raisonsHtml(info) + ' · trajet ' + U.fmtKm(s.legKm) + ', ' + U.fmtDuree(s.legMin) + iconesTrajet(trajets.filter((a) => a.vers === s.index)) + '</div>' +
+        (decale ? '<div class="decale">Heure convenue ' + U.fmtHeure(e.heureConfirmee) + ', heure calculée maintenant ' + U.fmtHeure(s.debutRdvMin) + ' : rappelez le client ou remettez la visite à sa place.</div>' : '') +
         '</div>' +
         '<label class="duree" title="Durée de la visite"><input type="number" min="15" max="480" step="15" value="' + (e.dureeMin || p.dureeRdvMin) + '" data-action="duree" data-i="' + i + '"> min</label>' +
         '<div class="boutons">' +
@@ -697,9 +725,9 @@
         '</div>';
     }
     if (j.planning.retour) {
-      html += '<p class="fin-jour">Retour au domicile vers <b>' + U.fmtHeure(j.planning.retour.arriveeMin) + '</b> (' + U.fmtKm(j.planning.retour.legKm) + ', ' + U.fmtDuree(j.planning.retour.legMin) + ')</p>';
+      html += '<p class="fin-jour">Retour au domicile vers <b>' + U.fmtHeure(j.planning.retour.arriveeMin) + '</b> (' + U.fmtKm(j.planning.retour.legKm) + ', ' + U.fmtDuree(j.planning.retour.legMin) + ')' + iconesTrajet(trajets.filter((a) => a.vers === 0)) + '</p>';
     } else if (j.stops.length) {
-      html += '<p class="fin-jour nuit">Nuit à <b>' + esc(k.points[j.stops.at(-1).index].nom) + '</b> · fin de journée vers ' + U.fmtHeure(j.planning.finMin) + '</p>';
+      html += '<p class="fin-jour nuit">Nuit à <b>' + esc(k.points[j.stops.at(-1).index].nom) + '</b> · fin de journée vers ' + U.fmtHeure(j.planning.finMin) + iconesTrajet(trajets.filter((a) => a.type === 'nuit-estuaire')) + '</p>';
     }
     return html + '</div>';
   }
@@ -904,7 +932,7 @@
       bornes.push([s.lat, s.lng]);
       const choisi = A.pilotage.secteurId === s.secteur.id;
       L.marker([s.lat, s.lng], {
-        icon: L.divIcon({ className: 'pin-dep' + (choisi ? ' choisi' : ''), html: '<span style="--fond:' + couleurCharge(s.partAVoir / 0.8) + '"><b>' + pct(s.partAVoir) + '</b><small>' + s.secteur.id + '</small></span>', iconSize: [54, 54] }),
+        icon: L.divIcon({ className: 'pin-dep' + (choisi ? ' choisi' : ''), html: '<span style="' + styleCharge(s.partAVoir / 0.8) + '"><b>' + pct(s.partAVoir) + '</b><small>' + s.secteur.id + '</small></span>', iconSize: [54, 54] }),
       })
         .addTo(map)
         .bindTooltip(esc(s.secteur.nom) + ' : ' + s.aVoir + ' comptes à voir sur ' + s.comptes);

@@ -174,7 +174,9 @@ window.TC = window.TC || {};
   };
 
   /**
-   * Alertes d'un plan : retour tardif, temps libre entamé, trajets qui traversent un estuaire.
+   * Alertes d'un plan : retour tardif, temps libre entamé, trajets qui traversent un estuaire ou la mer.
+   * Chaque alerte : { niveau: verifier|info, type: retour|temps-libre|mer|estuaire|nuit-estuaire, jour, texte }
+   * et, pour un trajet, { de, vers } (indices des points ; vers = 0 pour le retour au domicile).
    * @param points tableau de { lat, lng, nom } aligné sur la matrice (0 = domicile)
    */
   routing.alertes = function (plan, points, params) {
@@ -186,25 +188,26 @@ window.TC = window.TC || {};
       const lib = multi ? 'Jour ' + (n + 1) + ' : ' : '';
       const fin = j.planning.finMin;
       const quoi = j.planning.retour ? 'retour au domicile' : 'fin de la dernière visite';
-      if (fin > limite) out.push({ niveau: 'alerte', texte: lib + quoi + ' prévu(e) à ' + U.fmtHeure(fin) + ', après ' + U.fmtHeure(limite) + '.' });
-      else if (fin > utile) out.push({ niveau: 'info', texte: lib + 'temps libre réduit à ' + U.fmtDuree(Math.max(0, limite - fin)) + ' (objectif ' + U.fmtDuree(params.tempsLibreMin) + ').' });
+      if (fin > limite) out.push({ niveau: 'verifier', type: 'retour', jour: n, texte: lib + quoi + ' prévu(e) à ' + U.fmtHeure(fin) + ', après ' + U.fmtHeure(limite) + '.' });
+      else if (fin > utile) out.push({ niveau: 'info', type: 'temps-libre', jour: n, texte: lib + 'temps libre réduit à ' + U.fmtDuree(Math.max(0, limite - fin)) + ' (objectif ' + U.fmtDuree(params.tempsLibreMin) + ').' });
       // trajets de la journée
       let prev = j.planning.depuis;
       const legs = j.stops.map((s) => s.index);
       if (j.planning.retour) legs.push(0);
       for (const idx of legs) {
+        const trajet = { jour: n, de: prev, vers: idx };
         if (TC.geo.estCorse(points[prev]) !== TC.geo.estCorse(points[idx])) {
-          out.push({ niveau: 'alerte', texte: lib + 'le trajet ' + points[prev].nom + ' → ' + points[idx].nom + ' passe par la mer : traversée en ferry non comptée, horaires à revoir.' });
+          out.push(Object.assign({ niveau: 'verifier', type: 'mer', texte: 'Le trajet ' + points[prev].nom + ' → ' + points[idx].nom + ' passe par la mer : traversée en ferry non comptée, horaires à revoir.' }, trajet));
         }
         const e = TC.geo.estuaireTraverse(points[prev], points[idx]);
-        if (e) out.push({ niveau: 'alerte', texte: lib + 'le trajet ' + points[prev].nom + ' → ' + points[idx].nom + ' traverse l’' + e + ' : distance et durée probablement sous-estimées (bac ou détour).' });
+        if (e) out.push(Object.assign({ niveau: 'verifier', type: 'estuaire', texte: 'Le trajet ' + points[prev].nom + ' → ' + points[idx].nom + ' traverse l’' + e + ' : distance et durée probablement sous-estimées (bac ou détour).' }, trajet));
         prev = idx;
       }
       // nuit de l'autre côté d'un estuaire
       if (!j.planning.retour && j.stops.length) {
         const nuit = points[j.stops[j.stops.length - 1].index];
         const e = TC.geo.estuaireTraverse(points[0], nuit);
-        if (e) out.push({ niveau: 'alerte', texte: lib + 'nuit à ' + nuit.nom + ', de l’autre côté de l’' + e + ' par rapport au domicile : vérifier le trajet réel.' });
+        if (e) out.push({ niveau: 'verifier', type: 'nuit-estuaire', jour: n, texte: 'Nuit à ' + nuit.nom + ', de l’autre côté de l’' + e + ' par rapport au domicile : vérifier le trajet réel.' });
       }
     });
     return out;
