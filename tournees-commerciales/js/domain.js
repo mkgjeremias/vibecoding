@@ -129,7 +129,7 @@ window.TC = window.TC || {};
 
     const ca = new Map();
     for (const o of data.commandes) {
-      if (o.date < d12) continue;
+      if (o.date < d12 || o.date > auj) continue; // une commande future ne compte pas encore
       const e = ca.get(o.compteId) || { a12: 0, a6: 0, p6: 0 };
       e.a12 += o.montantHT;
       if (o.date >= d6) e.a6 += o.montantHT;
@@ -301,24 +301,31 @@ window.TC = window.TC || {};
   };
 
   // ---------- indicateurs du pilotage (direction)
+  D.RESULTATS_PILOTAGE = ['commande', 'devis_demande', 'positif', 'neutre', 'negatif', 'absent', 'sans'];
+
   /**
    * Calcule les indicateurs à partir des visites déclarées et des tournées prévues uniquement.
+   * Période courante : [today − période, today[. Période précédente : la même durée juste avant.
+   * Les indicateurs « instantanés » (clients A et B dans leur fréquence, CA à risque) sont calculés
+   * à la fin de chaque période : aujourd'hui, puis au début de la période courante.
    * @param a { data, der, today, periodeJours, secteurId ('tous' ou id), activite ('toutes' ou id) }
+   * @returns { synthese, lignes, precedent: { synthese, lignes } | null, semaines, objectifEquipe,
+   *            resultats, activites, parActivite, parSecteur }
    */
   D.pilotage = function (a) {
     const { data, der, today } = a;
     const p = data.parametres;
-    const debut = U.isoDay(U.addDays(today, -a.periodeJours));
     const auj = U.isoDay(today);
-    const semaines = a.periodeJours / 7;
     const commerciaux = data.commerciaux.filter((c) => a.secteurId === 'tous' || c.secteurId === a.secteurId);
+    const idsCom = new Set(commerciaux.map((c) => c.id));
     const comptes = new Map(data.comptes.map((c) => [c.id, c]));
     const okActivite = (c) => a.activite === 'toutes' || (c.activites || []).includes(a.activite);
-    const visites = data.visites.filter((v) => {
-      const d = v.debut.slice(0, 10);
-      const c = comptes.get(v.compteId);
-      return d >= debut && d < auj && c && okActivite(c) && commerciaux.some((m) => m.id === v.commercialId);
-    });
+    const visitesEntre = (debutIso, finIso) =>
+      data.visites.filter((v) => {
+        const d = v.debut.slice(0, 10);
+        const c = comptes.get(v.compteId);
+        return d >= debutIso && d < finIso && c && okActivite(c) && idsCom.has(v.commercialId);
+      });
 
     // comptes prévus dans une tournée à venir
     const prevus = new Set();
@@ -326,48 +333,45 @@ window.TC = window.TC || {};
       if (t.date >= auj || (t.multiJours && U.daysBetween(U.parseDay(t.date), today) < 7)) t.etapes.forEach((e) => prevus.add(e.compteId));
     }
 
-    // km estimés : chaque journée = domicile → visites dans l'ordre de l'heure → domicile
-    const kmParCommercial = new Map();
-    const jours = new Map();
-    for (const v of visites) {
-      const k = v.commercialId + '|' + v.debut.slice(0, 10);
-      if (!jours.has(k)) jours.set(k, []);
-      jours.get(k).push(v);
-    }
-    for (const [k, vs] of jours) {
-      const com = data.commerciaux.find((c) => c.id === k.split('|')[0]);
-      vs.sort((x, y) => x.debut.localeCompare(y.debut));
-      const pts = [com.domicile, ...vs.map((v) => comptes.get(v.compteId)), com.domicile];
-      let km = 0;
-      for (let i = 0; i < pts.length - 1; i++) km += TC.geo.haversineKm(pts[i], pts[i + 1]) * p.coefRoutier;
-      kmParCommercial.set(com.id, (kmParCommercial.get(com.id) || 0) + km);
+    const courant = D.indicateursPeriode({ data, der, fin: today, periodeJours: a.periodeJours, commerciaux, comptes, okActivite, visitesEntre, prevus, p });
+
+    // période précédente : seulement si l'historique la couvre (une semaine de tolérance)
+    const finPrec = U.addDays(today, -a.periodeJours);
+    const debutPrec = U.isoDay(U.addDays(finPrec, -a.periodeJours + 7));
+    const premiere = data.visites.reduce((m, v) => (v.debut < m ? v.debut : m), '9999');
+    let precedent = null;
+    if (premiere.slice(0, 10) <= debutPrec) {
+      // « visite prévue » à cette date : visite effectivement faite dans les 4 semaines suivantes
+      const finPrecIso = U.isoDay(finPrec);
+      const dans4sem = U.isoDay(U.addDays(finPrec, 28));
+      const prevusPrec = new Set(data.visites.filter((v) => v.debut.slice(0, 10) >= finPrecIso && v.debut.slice(0, 10) < dans4sem).map((v) => v.compteId));
+      precedent = D.indicateursPeriode({ data, der: D.derive(data, finPrec), fin: finPrec, periodeJours: a.periodeJours, commerciaux, comptes, okActivite, visitesEntre, prevus: prevusPrec, p });
     }
 
-    const lignes = commerciaux.map((com) => {
-      const vs = visites.filter((v) => v.commercialId === com.id);
-      const km = kmParCommercial.get(com.id) || 0;
-      const clientsAB = [...der.infos.values()].filter((i) => i.compte.commercialId === com.id && i.compte.nature === 'client' && ['A', 'B'].includes(i.compte.potentiel) && okActivite(i.compte));
-      const dansFreq = clientsAB.filter((i) => U.joursDepuis(i.derniereVisite, today) <= D.frequenceJours(i.compte, p)).length;
-      const risques = [...der.infos.values()].filter((i) => i.compte.commercialId === com.id && i.statut === 'client_risque' && okActivite(i.compte));
-      const visitesSemaine = vs.length / semaines;
-      return {
-        commercial: com,
-        visites: vs.length,
-        visitesSemaine,
-        alerteVisites: visitesSemaine < p.objectifVisitesSemaine,
-        kmParVisite: vs.length ? km / vs.length : 0,
-        partABDansFrequence: clientsAB.length ? dansFreq / clientsAB.length : 0,
-        risquesSansVisitePrevue: risques.filter((i) => !prevus.has(i.compte.id)).length,
-        partCompteRendu: vs.length ? vs.filter((v) => v.resultat).length / vs.length : 0,
-        devis: vs.filter((v) => v.resultat === 'devis_demande').length,
-        commandes: vs.filter((v) => v.resultat === 'commande').length,
-      };
-    });
+    // 8 dernières semaines complètes (lundi → dimanche), toute l'équipe sélectionnée
+    const jour0 = U.startOfDay(today);
+    const lundi = U.addDays(jour0, -((jour0.getDay() + 6) % 7));
+    const semaines = [];
+    for (let k = 8; k >= 1; k--) {
+      const d = U.addDays(lundi, -7 * k);
+      semaines.push({ debut: U.isoDay(d), visites: visitesEntre(U.isoDay(d), U.isoDay(U.addDays(d, 7))).length });
+    }
 
-    const kmTotal = [...kmParCommercial.values()].reduce((s, x) => s + x, 0);
+    // résultat des visites de la période
+    const resultats = {};
+    for (const r of D.RESULTATS_PILOTAGE) resultats[r] = 0;
+    for (const v of courant.visites) resultats[v.resultat || 'sans'] += 1;
+
+    // activités : part du portefeuille et part des visites (un compte peut avoir plusieurs activités)
+    const portefeuille = data.comptes.filter((c) => idsCom.has(c.commercialId) && okActivite(c) && c.etape !== 'perdu');
     const parActivite = {};
     for (const act of D.ACTIVITES) parActivite[act] = 0;
-    for (const v of visites) for (const act of comptes.get(v.compteId).activites || []) parActivite[act] += 1;
+    for (const v of courant.visites) for (const act of comptes.get(v.compteId).activites || []) parActivite[act] += 1;
+    const activites = D.ACTIVITES.map((act) => ({
+      activite: act,
+      partPortefeuille: portefeuille.length ? portefeuille.filter((c) => (c.activites || []).includes(act)).length / portefeuille.length : 0,
+      partVisites: courant.visites.length ? parActivite[act] / courant.visites.length : 0,
+    }));
 
     const parSecteur = data.secteurs.map((s) => {
       const infos = [...der.infos.values()].filter((i) => i.compte.secteurId === s.id && okActivite(i.compte) && i.compte.etape !== 'perdu' && i.compte.etape !== 'gagne');
@@ -383,17 +387,97 @@ window.TC = window.TC || {};
     });
 
     return {
-      synthese: {
-        visites: visites.length,
-        visitesSemaineParCommercial: commerciaux.length ? visites.length / semaines / commerciaux.length : 0,
-        kmParVisite: visites.length ? kmTotal / visites.length : 0,
-        devis: visites.filter((v) => v.resultat === 'devis_demande').length,
-        commandes: visites.filter((v) => v.resultat === 'commande').length,
-        partCompteRendu: visites.length ? visites.filter((v) => v.resultat).length / visites.length : 0,
-      },
-      lignes,
+      synthese: courant.synthese,
+      lignes: courant.lignes,
+      precedent: precedent && { synthese: precedent.synthese, lignes: precedent.lignes },
+      semaines,
+      objectifEquipe: p.objectifVisitesSemaine * commerciaux.length,
+      resultats,
+      activites,
       parActivite,
       parSecteur,
+    };
+  };
+
+  /**
+   * Indicateurs d'une période [fin − période, fin[ pour une liste de commerciaux.
+   * - km : chaque journée = domicile → visites dans l'ordre de l'heure → domicile (vol d'oiseau × coefficient) ;
+   * - temps chez les clients = durée des visites ÷ (durée des visites + temps de route, sans marge) ;
+   * - taux de transformation = visites ayant donné un devis ou une commande ÷ visites ;
+   * - CA à risque = CA 12 mois des clients à risque sans visite prévue (statuts calculés à la date de fin).
+   */
+  D.indicateursPeriode = function (o) {
+    const { data, der, fin, p, comptes, okActivite, prevus } = o;
+    const visites = o.visitesEntre(U.isoDay(U.addDays(fin, -o.periodeJours)), U.isoDay(fin));
+    const semaines = o.periodeJours / 7;
+
+    const parCom = new Map(o.commerciaux.map((c) => [c.id, { km: 0, routeMin: 0, rdvMin: 0 }]));
+    const jours = new Map();
+    for (const v of visites) {
+      const k = v.commercialId + '|' + v.debut.slice(0, 10);
+      if (!jours.has(k)) jours.set(k, []);
+      jours.get(k).push(v);
+    }
+    for (const [k, vs] of jours) {
+      const com = data.commerciaux.find((c) => c.id === k.split('|')[0]);
+      vs.sort((x, y) => x.debut.localeCompare(y.debut));
+      const pts = [com.domicile, ...vs.map((v) => comptes.get(v.compteId)), com.domicile];
+      let km = 0;
+      for (let i = 0; i < pts.length - 1; i++) km += TC.geo.haversineKm(pts[i], pts[i + 1]) * p.coefRoutier;
+      const e = parCom.get(com.id);
+      e.km += km;
+      e.routeMin += (km / p.vitesseMoyenneKmh) * 60;
+      e.rdvMin += vs.reduce((s, v) => s + (v.dureeMin || p.dureeRdvMin), 0);
+    }
+
+    const infos = [...der.infos.values()];
+    const transformee = (v) => v.resultat === 'devis_demande' || v.resultat === 'commande';
+    const lignes = o.commerciaux.map((com) => {
+      const vs = visites.filter((v) => v.commercialId === com.id);
+      const e = parCom.get(com.id);
+      const clientsAB = infos.filter((i) => i.compte.commercialId === com.id && i.compte.nature === 'client' && ['A', 'B'].includes(i.compte.potentiel) && okActivite(i.compte));
+      const dansFreq = clientsAB.filter((i) => U.joursDepuis(i.derniereVisite, fin) <= D.frequenceJours(i.compte, p)).length;
+      const risquesSans = infos.filter((i) => i.compte.commercialId === com.id && i.statut === 'client_risque' && okActivite(i.compte) && !prevus.has(i.compte.id));
+      const visitesSemaine = vs.length / semaines;
+      return {
+        commercial: com,
+        visites: vs.length,
+        visitesSemaine,
+        alerteVisites: visitesSemaine < p.objectifVisitesSemaine,
+        km: e.km,
+        kmParVisite: vs.length ? e.km / vs.length : 0,
+        routeMin: e.routeMin,
+        rdvMin: e.rdvMin,
+        clientsAB: clientsAB.length,
+        clientsABDansFrequence: dansFreq,
+        partABDansFrequence: clientsAB.length ? dansFreq / clientsAB.length : 0,
+        risquesSansVisitePrevue: risquesSans.length,
+        caRisqueSansVisitePrevue: risquesSans.reduce((s, i) => s + i.ca12m, 0),
+        partCompteRendu: vs.length ? vs.filter((v) => v.resultat).length / vs.length : 0,
+        partTransformation: vs.length ? vs.filter(transformee).length / vs.length : 0,
+        devis: vs.filter((v) => v.resultat === 'devis_demande').length,
+        commandes: vs.filter((v) => v.resultat === 'commande').length,
+      };
+    });
+
+    const somme = (k) => lignes.reduce((s, l) => s + l[k], 0);
+    const route = somme('routeMin'), rdv = somme('rdvMin'), ab = somme('clientsAB');
+    return {
+      visites,
+      lignes,
+      synthese: {
+        visites: visites.length,
+        visitesSemaineParCommercial: lignes.length ? visites.length / semaines / lignes.length : 0,
+        kmParVisite: visites.length ? somme('km') / visites.length : 0,
+        devis: somme('devis'),
+        commandes: somme('commandes'),
+        partCompteRendu: visites.length ? visites.filter((v) => v.resultat).length / visites.length : 0,
+        partTransformation: visites.length ? visites.filter(transformee).length / visites.length : 0,
+        partABDansFrequence: ab ? somme('clientsABDansFrequence') / ab : 0,
+        caRisqueSansVisitePrevue: somme('caRisqueSansVisitePrevue'),
+        risquesSansVisitePrevue: somme('risquesSansVisitePrevue'),
+        partTempsClients: rdv + route ? rdv / (rdv + route) : 0,
+      },
     };
   };
 

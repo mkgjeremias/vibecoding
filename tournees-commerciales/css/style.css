@@ -299,21 +299,49 @@ button.grand { padding: 12px 20px; font-size: 16px; }
 .tuile { background: var(--panneau); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .tuile b { font-size: 26px; font-variant-numeric: tabular-nums; color: var(--marque); }
 .tuile span { font-size: 13px; color: var(--discret); }
-.tuile.alerte b { color: var(--danger); }
+.tuile.sous-objectif b, .sous-objectif { color: #b45309; }
+.tuile .evol { font-size: 12px; color: var(--discret); margin-top: 4px; }
+.pilotage .panneau { margin-bottom: 14px; }
+.pilotage .periode { margin: 4px 0 0; }
 .grille-pilotage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.grille-pilotage .carte-map { height: 380px; margin: 0; }
-.jauges { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
-.jauges li { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px; gap: 10px; align-items: center; font-size: 14px; }
-.jauge { height: 14px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
-.jauge span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
-.jauge-val { text-align: right; font-variant-numeric: tabular-nums; }
+.grille-pilotage .panneau { margin-bottom: 0; }
+.pilotage > .grille-pilotage { margin-bottom: 14px; }
+/* graphiques (SVG et HTML, sans bibliothèque) */
+.graphique { width: 100%; height: auto; display: block; max-width: 760px; }
+.graphique .grille { stroke: #e2e8f0; stroke-width: 1; }
+.graphique .axe { font-size: 11px; fill: var(--discret); }
+.graphique .valeur { font-size: 11px; fill: #334155; font-variant-numeric: tabular-nums; }
+.graphique .objectif { stroke: #0f172a; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.graphique .objectif-lib { fill: #0f172a; font-weight: 600; }
+.graphique .valeur.dans-barre { fill: #fff; font-weight: 600; }
+.graphique .marque:hover path { opacity: 0.8; }
+.barre-empilee { display: flex; gap: 2px; height: 26px; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+.barre-empilee .segment { flex-basis: 0; min-width: 3px; }
+.legende { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.legende .pastille { border: 1px solid #cbd5e1; }
+.activites-graph, .commerciaux-graph { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.activites-graph li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; }
+.activites-graph .paire { display: flex; flex-direction: column; gap: 2px; }
+.ligne-barre { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
+.piste-h { position: relative; height: 12px; background: #f1f5f9; border-radius: 0 4px 4px 0; }
+.piste-h > span { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.b-portefeuille { background: #cbd5e1; }
+.b-visites { background: #475569; }
+.val { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.commerciaux-graph { gap: 2px; }
+.ligne-commercial { width: 100%; display: grid; grid-template-columns: 200px minmax(0, 1fr) 44px; gap: 10px; align-items: center; border: 1px solid transparent; background: none; padding: 4px 6px; text-align: left; font-size: 13.5px; }
+.ligne-commercial:hover { background: #f8fafc; }
+.ligne-commercial.actif { border-color: var(--accent); background: var(--accent-clair); }
+.ligne-commercial .piste-h { height: 14px; }
+.ligne-objectif { position: absolute; top: -3px; bottom: -3px; left: var(--objectif); width: 2px; background: #0f172a; }
 
 /* ---------- petits écrans */
 @media (max-width: 960px) {
   .grille-planifier, .grille-carte, .grille-prep, .grille-pilotage { grid-template-columns: 1fr; }
   .grille-prep > .carte-map { position: static; }
   .carte-map.haute { height: 55vh; }
-  .jauges li { grid-template-columns: 120px minmax(0, 1fr) 80px; }
+  .activites-graph li { grid-template-columns: 1fr; gap: 2px; }
+  .ligne-commercial { grid-template-columns: 120px minmax(0, 1fr) 40px; }
   .grille-planifier > .colonne:last-child { position: static; }
   .carte-map.grande { height: 60vh; }
   .profil { margin-left: 0; width: 100%; min-width: 0; }

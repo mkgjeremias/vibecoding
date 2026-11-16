@@ -199,15 +199,32 @@
       changer($('#profil'), 'manager');
       const liens = $$('#nav a').map((a) => a.textContent);
       verifier(liens.join(',') === 'Pilotage,Paramètres', 'navigation direction : ' + liens.join(','));
-      verifier($$('.tuile').length >= 5, 'synthèse');
-      verifier($$('table.equipe tbody tr').length === 11, '11 commerciaux');
-      verifier($$('.jauges li').length === 4, '4 activités');
+      verifier($$('.tuile').length === 6, '6 tuiles');
+      verifier($$('.tuile .evol').length === 6 && /vs période précédente/.test(texte('.tuile .evol')), 'évolution vs période précédente');
+      verifier($('.tuile').classList.contains('sous-objectif') || $('.tuile').classList.contains('objectif-atteint'), 'tuile visites comparée à l’objectif');
+      verifier($$('svg.graphique .marque').length === 8 && $('svg.graphique .objectif'), 'graphique 8 semaines avec objectif');
+      verifier($$('.barre-empilee .segment').length >= 3, 'barre empilée des résultats');
+      verifier($$('.activites-graph li').length === 4, '4 activités');
+      verifier($$('.commerciaux-graph li').length === 11, '11 commerciaux');
+      const vals = $$('.commerciaux-graph .val').map((x) => parseFloat(x.textContent.replace(',', '.')));
+      verifier(vals.every((v, i) => i === 0 || v <= vals[i - 1]), 'barres triées');
+      verifier(!$('table.equipe'), 'pas de tableau avant le clic');
+      const nom = $('.ligne-commercial .lib').firstChild.textContent.trim();
+      $('.ligne-commercial').click();
+      verifier($$('table.equipe tbody tr').length === 1 && texte('table.equipe tbody').includes(nom), 'clic : détail du commercial');
+      $('[data-action=pil-commercial][data-id=tous]').click();
+      verifier($$('table.equipe tbody tr').length === 11, 'tableau de toute l’équipe');
       verifier($$('#carte-secteurs .pin-dep').length === 11, 'carte des secteurs');
+      // pas de rouge sur l'écran
+      const rouges = $$('.pilotage *').filter((x) => /rgb\((185, 28, 28|220, 38, 38|239, 68, 68)\)/.test(getComputedStyle(x).color + getComputedStyle(x).backgroundColor));
+      verifier(!rouges.length, 'aucun rouge');
       const avant = texte('.tuile b');
       changer($('[data-action=pil-periode]'), '91');
       verifier(texte('.tuile b') !== avant, 'période 3 mois');
+      changer($('[data-action=pil-periode]'), '365');
+      verifier(/historique insuffisant/.test(texte('.tuile .evol')), '12 mois : pas de comparaison');
       changer($('[data-action=pil-secteur]'), 'FC');
-      verifier($$('table.equipe tbody tr').length === 1, 'filtre secteur');
+      verifier($$('.commerciaux-graph li').length === 1, 'filtre secteur');
       changer($('[data-action=pil-activite]'), 'industrie');
     });
     etape('Paramètres : fréquence de visite modifiable', () => {

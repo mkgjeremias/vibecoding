@@ -50,13 +50,22 @@ FC est un découpage provisoire et très étendu. Il sert de démonstration des 
 
 ## Pilotage direction
 
-- Filtres : période, secteur, activité.
-- Synthèse : visites, visites par semaine et par commercial, km par visite, devis, commandes.
-- Une ligne par commercial : visites par semaine (alerte sous 10), km par visite, part des clients A et B vus dans leur fréquence, clients à risque sans visite prévue, part de visites avec compte-rendu, devis, commandes.
-- Répartition des visites par activité.
-- Carte des secteurs selon la part de comptes à voir.
+Dans l'ordre de l'écran :
+1. **Filtres** : période, secteur, activité. Comparaison automatique avec la période précédente de même durée (indisponible pour 12 mois, l'historique de démonstration couvrant un an).
+2. **Six tuiles** avec leur évolution :
+   - visites par semaine et par commercial, par rapport à l'objectif ;
+   - clients A et B vus dans leur fréquence ;
+   - part des visites avec devis ou commande ;
+   - CA 12 mois des clients à risque sans visite prévue, avec le nombre de clients ;
+   - km par visite ;
+   - part du temps de tournée passé chez les clients (durée des visites ÷ visites + route).
+3. **Visites par semaine de l'équipe** sur 8 semaines complètes, avec la ligne d'objectif.
+4. **Résultat des visites** : barre empilée (commande, devis, positif, neutre, négatif, absent, sans compte-rendu).
+5. **Activités** : part du portefeuille et part des visites.
+6. **Visites par semaine par commercial** : barres horizontales triées, ligne d'objectif, orange sous l'objectif. Un clic affiche le tableau détaillé du commercial.
+7. **Carte des secteurs** en échelle de bleus.
 
-Les données viennent uniquement des visites déclarées et des tournées prévues.
+Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec l'objectif. Les graphiques sont en SVG et HTML, sans bibliothèque. Les données viennent uniquement des visites déclarées et des tournées prévues.
 
 ## Données et règles
 

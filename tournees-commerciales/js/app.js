@@ -23,7 +23,7 @@
     maJourPour: null,
     crOuvert: null,
     cr: null,
-    pilotage: { periodeJours: 28, secteurId: 'tous', activite: 'toutes' },
+    pilotage: { periodeJours: 28, secteurId: 'tous', activite: 'toutes', commercialId: null },
     cartes: [],
     ficheId: null,
     drag: null,
@@ -875,51 +875,197 @@
   }
 
   // ================================================================== PILOTAGE (direction)
+  /*
+   * Pilotage : pas de rouge. La couleur ne sert qu'à la comparaison à l'objectif (orange = sous l'objectif) ;
+   * les évolutions par rapport à la période précédente restent en gris.
+   * Graphiques en SVG et HTML simples, sans bibliothèque.
+   */
+  const COULEUR_SOUS_OBJECTIF = '#d97706';
+  const COULEUR_NEUTRE = '#64748b';
+  const COULEURS_RESULTAT = { commande: '#1e3a8a', devis_demande: '#2563eb', positif: '#60a5fa', neutre: '#bfdbfe', negatif: '#78716c', absent: '#a8a29e', sans: '#e2e8f0' };
+  const LIBELLE_RESULTAT = Object.assign({}, D.RESULTAT_LABEL, { sans: 'Sans compte-rendu' });
+  const virgule = (x, d) => x.toFixed(d === undefined ? 1 : d).replace('.', ',');
+  const signe = (d, txt) => (d > 0 ? '+' : d < 0 ? '−' : '') + txt;
+
+  function evolution(cur, prev, fmt) {
+    if (prev == null) return '<small class="evol">— historique insuffisant pour comparer</small>';
+    const d = cur - prev;
+    const fleche = Math.abs(d) < 1e-9 ? '=' : d > 0 ? '▲' : '▼';
+    return '<small class="evol"><span aria-hidden="true">' + fleche + '</span> ' + signe(d, fmt(Math.abs(d))) + ' vs période précédente</small>';
+  }
+
+  /** Barres verticales (visites par semaine) avec ligne d'objectif ; orange sous l'objectif. */
+  function graphiqueSemaines(semaines, objectif) {
+    const W = 640, H = 220, g = 36, d = 10, h = 22, b = 26;
+    const max = Math.max(objectif, ...semaines.map((s) => s.visites)) * 1.12 || 1;
+    const y = (v) => h + (H - h - b) * (1 - v / max);
+    const pas = (W - g - d) / semaines.length;
+    const larg = Math.min(44, pas * 0.6);
+    let svg = '<svg class="graphique" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Visites par semaine de l’équipe sur 8 semaines, objectif ' + objectif + '">';
+    for (const t of [0, 0.5, 1]) {
+      const v = Math.round(max * t);
+      svg += '<line class="grille" x1="' + g + '" x2="' + (W - d) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="axe" x="' + (g - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+    }
+    semaines.forEach((s, i) => {
+      const x = g + i * pas + (pas - larg) / 2;
+      const sous = s.visites < objectif;
+      const haut = Math.max(0, y(0) - y(s.visites));
+      const date = U.fmtDate(s.debut).slice(0, 5);
+      svg +=
+        '<g class="marque"><title>Semaine du ' + esc(date) + ' : ' + s.visites + ' visites (objectif ' + objectif + ')</title>' +
+        '<rect x="' + (x - 4) + '" y="' + h + '" width="' + (larg + 8) + '" height="' + (H - h - b) + '" fill="transparent"/>' +
+        '<path d="' + barreArrondie(x, y(0), larg, haut) + '" fill="' + (sous ? COULEUR_SOUS_OBJECTIF : COULEUR_NEUTRE) + '"/>' +
+        (haut > 22 ? '<text class="valeur dans-barre" x="' + (x + larg / 2) + '" y="' + (y(s.visites) + 15) + '" text-anchor="middle">' : '<text class="valeur" x="' + (x + larg / 2) + '" y="' + (y(s.visites) - 5) + '" text-anchor="middle">') + s.visites + '</text>' +
+        '<text class="axe" x="' + (x + larg / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(date) + '</text></g>';
+    });
+    svg += '<line class="objectif" x1="' + g + '" x2="' + (W - d) + '" y1="' + y(objectif) + '" y2="' + y(objectif) + '"/>' +
+      '<text class="axe objectif-lib" x="' + (W - d) + '" y="' + (y(objectif) - 5) + '" text-anchor="end">objectif ' + objectif + '</text></svg>';
+    return svg;
+  }
+  /** Rectangle aux coins supérieurs arrondis (4 px), posé sur la ligne de base. */
+  function barreArrondie(x, base, l, h) {
+    if (h <= 0) return '';
+    const r = Math.min(4, h, l / 2);
+    return 'M' + x + ' ' + base + 'V' + (base - h + r) + 'Q' + x + ' ' + (base - h) + ' ' + (x + r) + ' ' + (base - h) +
+      'H' + (x + l - r) + 'Q' + (x + l) + ' ' + (base - h) + ' ' + (x + l) + ' ' + (base - h + r) + 'V' + base + 'Z';
+  }
+
+  /** Une barre empilée à 100 % (résultat des visites), avec légende chiffrée. */
+  function barreResultats(res) {
+    const total = D.RESULTATS_PILOTAGE.reduce((s, k) => s + res[k], 0);
+    if (!total) return '<p class="aide">Aucune visite sur la période.</p>';
+    const segs = D.RESULTATS_PILOTAGE.filter((k) => res[k]).map((k) =>
+      '<span class="segment" style="flex-grow:' + res[k] + ';background:' + COULEURS_RESULTAT[k] + '" title="' + esc(LIBELLE_RESULTAT[k]) + ' : ' + res[k] + ' (' + pct(res[k] / total) + ')"></span>').join('');
+    const legende = D.RESULTATS_PILOTAGE.map((k) =>
+      '<li><span class="pastille" style="--c:' + COULEURS_RESULTAT[k] + '"></span>' + esc(LIBELLE_RESULTAT[k]) + ' <b>' + pct(res[k] / total) + '</b> <span class="meta">(' + res[k] + ')</span></li>').join('');
+    return '<div class="barre-empilee" role="img" aria-label="Répartition des ' + total + ' visites par résultat">' + segs + '</div><ul class="legende">' + legende + '</ul>';
+  }
+
+  /** Activités : part du portefeuille et part des visites, côte à côte. */
+  function graphiqueActivites(activites) {
+    const max = Math.max(0.01, ...activites.flatMap((a) => [a.partPortefeuille, a.partVisites]));
+    const barre = (cls, v, titre) => '<span class="piste-h"><span class="' + cls + '" style="width:' + ((v / max) * 100).toFixed(1) + '%" title="' + esc(titre) + '"></span></span><span class="val">' + pct(v) + '</span>';
+    return (
+      '<ul class="legende"><li><span class="pastille" style="--c:#cbd5e1"></span>Part du portefeuille</li><li><span class="pastille" style="--c:#475569"></span>Part des visites</li></ul>' +
+      '<ul class="activites-graph">' + activites.map((a) => {
+        const lib = D.ACTIVITE_LABEL[a.activite];
+        return '<li><span class="lib">' + lib + '</span><div class="paire">' +
+          '<div class="ligne-barre">' + barre('b-portefeuille', a.partPortefeuille, lib + ' : ' + pct(a.partPortefeuille) + ' des comptes') + '</div>' +
+          '<div class="ligne-barre">' + barre('b-visites', a.partVisites, lib + ' : ' + pct(a.partVisites) + ' des visites') + '</div></div></li>';
+      }).join('') + '</ul>'
+    );
+  }
+
+  /** Visites par semaine par commercial : barres horizontales triées, ligne d'objectif, clic = détail. */
+  function graphiqueCommerciaux(lignes, objectif, choisi) {
+    const tri = lignes.slice().sort((a, b) => b.visitesSemaine - a.visitesSemaine);
+    const max = Math.max(objectif, ...tri.map((l) => l.visitesSemaine)) * 1.1 || 1;
+    const pos = (v) => ((v / max) * 100).toFixed(1) + '%';
+    return (
+      '<ul class="commerciaux-graph" style="--objectif:' + pos(objectif) + '">' + tri.map((l) => {
+        const sous = l.visitesSemaine < objectif;
+        const nom = l.commercial.prenom + ' ' + l.commercial.nom;
+        return '<li><button class="ligne-commercial' + (choisi === l.commercial.id ? ' actif' : '') + '" data-action="pil-commercial" data-id="' + l.commercial.id + '" ' +
+          'title="' + esc(nom) + ' : ' + virgule(l.visitesSemaine) + ' visites par semaine (objectif ' + objectif + ')">' +
+          '<span class="lib">' + esc(nom) + ' <span class="meta">' + esc(l.commercial.secteurId) + '</span></span>' +
+          '<span class="piste-h"><span style="width:' + pos(l.visitesSemaine) + ';background:' + (sous ? COULEUR_SOUS_OBJECTIF : COULEUR_NEUTRE) + '"></span><i class="ligne-objectif"></i></span>' +
+          '<span class="val">' + virgule(l.visitesSemaine) + '</span></button></li>';
+      }).join('') + '</ul>' +
+      '<p class="aide">Trait vertical : objectif de ' + objectif + ' visites par semaine. En orange : sous l’objectif. Cliquez sur un commercial pour voir son détail.</p>'
+    );
+  }
+
+  function tableauDetail(lignes) {
+    const p = P();
+    return (
+      '<div class="tableau-defilant"><table class="equipe"><thead><tr>' +
+      '<th>Commercial</th><th class="nombre">Visites / semaine</th><th class="nombre">Km / visite</th><th class="nombre">Clients A et B vus dans leur fréquence</th>' +
+      '<th class="nombre">Clients à risque sans visite prévue</th><th class="nombre">CA 12 mois de ces clients</th><th class="nombre">Visites avec compte-rendu</th>' +
+      '<th class="nombre">Visites avec devis ou commande</th><th class="nombre">Devis demandés</th><th class="nombre">Commandes</th>' +
+      '</tr></thead><tbody>' + lignes.map((l) =>
+        '<tr><td><b>' + esc(l.commercial.prenom + ' ' + l.commercial.nom) + '</b><div class="meta">' + esc(secteur(l.commercial.secteurId).nom) + '</div></td>' +
+        '<td class="nombre">' + (l.alerteVisites ? '<span class="sous-objectif">' : '<span>') + virgule(l.visitesSemaine) + '</span></td>' +
+        '<td class="nombre">' + U.fmtNombre(l.kmParVisite) + '</td>' +
+        '<td class="nombre">' + pct(l.partABDansFrequence) + '</td>' +
+        '<td class="nombre">' + l.risquesSansVisitePrevue + '</td>' +
+        '<td class="nombre">' + U.fmtEuro(l.caRisqueSansVisitePrevue) + '</td>' +
+        '<td class="nombre">' + pct(l.partCompteRendu) + '</td>' +
+        '<td class="nombre">' + pct(l.partTransformation) + '</td>' +
+        '<td class="nombre">' + l.devis + '</td><td class="nombre">' + l.commandes + '</td></tr>').join('') +
+      '</tbody></table></div><p class="aide">En orange : moins de ' + p.objectifVisitesSemaine + ' visites par semaine.</p>'
+    );
+  }
+
   function vuePilotage() {
     const f = A.pilotage;
     const r = D.pilotage({ data: A.data, der: A.der, today: A.today, periodeJours: f.periodeJours, secteurId: f.secteurId, activite: f.activite });
     A.vue.pilotage = r;
     const p = P();
     const s = r.synthese;
-    const tuile = (val, lib, extra) => '<div class="tuile' + (extra || '') + '"><b>' + val + '</b><span>' + lib + '</span></div>';
-    const totalAct = Object.values(r.parActivite).reduce((x, y) => x + y, 0) || 1;
-    const maxAct = Math.max(1, ...Object.values(r.parActivite));
+    const ps = r.precedent ? r.precedent.synthese : null;
+    const prev = (k) => (ps ? ps[k] : null);
+    const objectif = p.objectifVisitesSemaine;
+
+    const debut = U.addDays(A.today, -f.periodeJours);
+    const veille = U.addDays(A.today, -1);
+    const periodeTexte = 'Du ' + U.fmtDate(U.isoDay(debut)) + ' au ' + U.fmtDate(U.isoDay(veille)) +
+      (r.precedent
+        ? ', comparé au ' + U.fmtDate(U.isoDay(U.addDays(debut, -f.periodeJours))) + ' – ' + U.fmtDate(U.isoDay(U.addDays(debut, -1))) + '.'
+        : '. Pas de comparaison : l’historique ne couvre pas la période précédente.');
+
+    const tuile = (val, lib, evol, cls) => '<div class="tuile' + (cls || '') + '"><b>' + val + '</b><span>' + lib + '</span>' + evol + '</div>';
+    const pts = (d) => Math.round(d * 100) + ' pts';
+    const sousObjectif = s.visitesSemaineParCommercial < objectif;
+
+    const choisi = f.commercialId && r.lignes.some((l) => l.commercial.id === f.commercialId) ? f.commercialId : null;
+    const detail = f.commercialId === 'tous' ? r.lignes : choisi ? r.lignes.filter((l) => l.commercial.id === choisi) : [];
+
     return (
-      '<div class="pilotage"><section class="panneau filtres-ligne">' +
+      '<div class="pilotage">' +
+      // 1. filtres
+      '<section class="panneau"><div class="filtres-ligne">' +
       '<label>Période <select data-action="pil-periode">' + [[28, '4 dernières semaines'], [91, '3 derniers mois'], [365, '12 derniers mois']].map(([v, l]) =>
         '<option value="' + v + '"' + (f.periodeJours === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
       '<label>Secteur <select data-action="pil-secteur"><option value="tous">Tous les secteurs</option>' + A.data.secteurs.map((x) =>
         '<option value="' + x.id + '"' + (f.secteurId === x.id ? ' selected' : '') + '>' + esc(x.nom) + '</option>').join('') + '</select></label>' +
       '<label>Activité <select data-action="pil-activite"><option value="toutes">Toutes</option>' + D.ACTIVITES.map((a) =>
         '<option value="' + a + '"' + (f.activite === a ? ' selected' : '') + '>' + D.ACTIVITE_LABEL[a] + '</option>').join('') + '</select></label>' +
-      '</section>' +
+      '</div><p class="aide periode">' + esc(periodeTexte) + '</p></section>' +
+      // 2. six tuiles
       '<div class="tuiles">' +
-      tuile(U.fmtNombre(s.visites), 'visites réalisées') +
-      tuile(s.visitesSemaineParCommercial.toFixed(1).replace('.', ','), 'visites par semaine et par commercial (objectif ' + p.objectifVisitesSemaine + ')', s.visitesSemaineParCommercial < p.objectifVisitesSemaine ? ' alerte' : '') +
-      tuile(U.fmtNombre(s.kmParVisite), 'km par visite (estimés)') +
-      tuile(U.fmtNombre(s.devis), 'devis demandés') +
-      tuile(U.fmtNombre(s.commandes), 'commandes') +
-      tuile(pct(s.partCompteRendu), 'visites avec compte-rendu') +
+      tuile(virgule(s.visitesSemaineParCommercial), 'visites par semaine et par commercial · objectif ' + objectif,
+        evolution(s.visitesSemaineParCommercial, prev('visitesSemaineParCommercial'), (d) => virgule(d)), sousObjectif ? ' sous-objectif' : ' objectif-atteint') +
+      tuile(pct(s.partABDansFrequence), 'clients A et B vus dans leur fréquence', evolution(s.partABDansFrequence, prev('partABDansFrequence'), pts)) +
+      tuile(pct(s.partTransformation), 'des visites avec devis ou commande', evolution(s.partTransformation, prev('partTransformation'), pts)) +
+      tuile(U.fmtEuro(s.caRisqueSansVisitePrevue), 'CA 12 mois des clients à risque sans visite prévue (' + U.nb(s.risquesSansVisitePrevue, 'client') + ')',
+        evolution(s.caRisqueSansVisitePrevue, prev('caRisqueSansVisitePrevue'), (d) => U.fmtEuro(d))) +
+      tuile(U.fmtKm(s.kmParVisite), 'par visite (estimés)', evolution(s.kmParVisite, prev('kmParVisite'), (d) => U.fmtKm(d))) +
+      tuile(pct(s.partTempsClients), 'du temps de tournée passé chez les clients', evolution(s.partTempsClients, prev('partTempsClients'), pts)) +
       '</div>' +
-      '<section class="panneau"><h2>Par commercial</h2><div class="tableau-defilant"><table class="equipe"><thead><tr>' +
-      '<th>Commercial</th><th class="nombre">Visites / semaine</th><th class="nombre">Km / visite</th><th class="nombre">Clients A et B vus dans leur fréquence</th>' +
-      '<th class="nombre">Clients à risque sans visite prévue</th><th class="nombre">Visites avec compte-rendu</th><th class="nombre">Devis demandés</th><th class="nombre">Commandes</th>' +
-      '</tr></thead><tbody>' + r.lignes.map((l) =>
-        '<tr><td><b>' + esc(l.commercial.prenom + ' ' + l.commercial.nom) + '</b><div class="meta">' + esc(secteur(l.commercial.secteurId).nom) + '</div></td>' +
-        '<td class="nombre">' + (l.alerteVisites ? '<span class="badge" style="--c:#b91c1c">' : '<span>') + l.visitesSemaine.toFixed(1).replace('.', ',') + '</span></td>' +
-        '<td class="nombre">' + U.fmtNombre(l.kmParVisite) + '</td>' +
-        '<td class="nombre">' + pct(l.partABDansFrequence) + '</td>' +
-        '<td class="nombre">' + (l.risquesSansVisitePrevue ? '<b>' + l.risquesSansVisitePrevue + '</b>' : '0') + '</td>' +
-        '<td class="nombre">' + pct(l.partCompteRendu) + '</td>' +
-        '<td class="nombre">' + l.devis + '</td><td class="nombre">' + l.commandes + '</td></tr>').join('') +
-      '</tbody></table></div><p class="aide">En rouge : moins de ' + p.objectifVisitesSemaine + ' visites par semaine. Données issues uniquement des visites déclarées et des tournées prévues ; kilomètres estimés à vol d’oiseau corrigé.</p></section>' +
-      '<div class="grille-pilotage"><section class="panneau"><h2>Visites par activité</h2><ul class="jauges">' +
-      D.ACTIVITES.map((a) =>
-        '<li><span class="jauge-lib">' + D.ACTIVITE_LABEL[a] + '</span><span class="jauge"><span style="width:' + Math.round((r.parActivite[a] / maxAct) * 100) + '%"></span></span>' +
-        '<span class="jauge-val">' + r.parActivite[a] + ' <span class="meta">(' + pct(r.parActivite[a] / totalAct) + ')</span></span></li>').join('') +
-      '</ul><p class="aide">Une visite compte pour chaque activité du compte visité.</p></section>' +
+      // 3. visites par semaine de l'équipe
+      '<section class="panneau"><h2>Visites par semaine de l’équipe</h2>' +
+      '<p class="aide">8 dernières semaines complètes. Objectif d’équipe : ' + r.objectifEquipe + ' visites (' + objectif + ' par commercial). En orange : sous l’objectif.</p>' +
+      graphiqueSemaines(r.semaines, r.objectifEquipe) + '</section>' +
+      '<div class="grille-pilotage">' +
+      // 4. résultat des visites
+      '<section class="panneau"><h2>Résultat des visites</h2>' + barreResultats(r.resultats) + '</section>' +
+      // 5. activités
+      '<section class="panneau"><h2>Activités : portefeuille et visites</h2>' + graphiqueActivites(r.activites) +
+      '<p class="aide">Un compte peut avoir plusieurs activités : les parts ne totalisent pas 100 %.</p></section>' +
+      '</div>' +
+      // 6. visites par semaine par commercial, puis détail
+      '<section class="panneau"><div class="titre-ligne"><h2>Visites par semaine par commercial</h2>' +
+      (f.commercialId === 'tous' ? '' : '<button class="lien" data-action="pil-commercial" data-id="tous">Voir le tableau de toute l’équipe</button>') + '</div>' +
+      graphiqueCommerciaux(r.lignes, objectif, choisi) +
+      (detail.length
+        ? '<div class="titre-ligne"><h3>Détail ' + (detail.length === 1 ? 'de ' + esc(detail[0].commercial.prenom + ' ' + detail[0].commercial.nom) : 'de l’équipe') + '</h3>' +
+          '<button class="lien" data-action="pil-commercial" data-id="">Masquer le détail</button></div>' + tableauDetail(detail)
+        : '') +
+      '</section>' +
+      // 7. carte des secteurs
       '<section class="panneau"><h2>Part des comptes à voir par secteur</h2><div id="carte-secteurs" class="carte-map"></div>' +
-      '<p class="aide">Comptes en retard sur leur fréquence, à risque, avec un devis en attente ou prospects chauds.</p></section></div></div>'
+      '<p class="aide">Comptes en retard sur leur fréquence, à risque, avec un devis en attente ou prospects chauds. Plus le bleu est foncé, plus la part est forte par rapport aux autres secteurs.</p></section>' +
+      '<p class="aide">Données issues uniquement des visites déclarées et des tournées prévues ; kilomètres et temps de route estimés à vol d’oiseau corrigé.</p></div>'
     );
   }
   function apresPilotage() {
@@ -927,12 +1073,16 @@
     if (!el) return;
     const map = nouvelleCarte(el);
     const bornes = [];
+    // échelle relative aux secteurs affichés, pour distinguer des parts proches
+    const parts = A.vue.pilotage.parSecteur.filter((s) => s.comptes).map((s) => s.partAVoir);
+    const pMin = Math.min(...parts), pMax = Math.max(...parts);
+    const relatif = (v) => (pMax > pMin ? ((v - pMin) / (pMax - pMin)) * 0.999 : 0.5);
     for (const s of A.vue.pilotage.parSecteur) {
       if (!s.comptes) continue;
       bornes.push([s.lat, s.lng]);
       const choisi = A.pilotage.secteurId === s.secteur.id;
       L.marker([s.lat, s.lng], {
-        icon: L.divIcon({ className: 'pin-dep' + (choisi ? ' choisi' : ''), html: '<span style="' + styleCharge(s.partAVoir / 0.8) + '"><b>' + pct(s.partAVoir) + '</b><small>' + s.secteur.id + '</small></span>', iconSize: [54, 54] }),
+        icon: L.divIcon({ className: 'pin-dep' + (choisi ? ' choisi' : ''), html: '<span style="' + styleCharge(relatif(s.partAVoir)) + '"><b>' + pct(s.partAVoir) + '</b><small>' + s.secteur.id + '</small></span>', iconSize: [54, 54] }),
       })
         .addTo(map)
         .bindTooltip(esc(s.secteur.nom) + ' : ' + s.aVoir + ' comptes à voir sur ' + s.comptes);
@@ -1240,6 +1390,10 @@
           x.decoupageRefuse = true;
           x.prospection = (x.prospection || []).filter((n) => n === 0);
         });
+        break;
+      case 'pil-commercial':
+        A.pilotage.commercialId = el.dataset.id || null;
+        render();
         break;
       case 'fiche':
         A.ficheId = el.dataset.id;

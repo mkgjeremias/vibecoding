@@ -470,6 +470,54 @@
       const r = calculer(fixture());
       expect(r.parSecteur[0].partAVoir).toBeCloseTo(0.5);
     });
+    it('CA 12 mois des clients à risque sans visite prévue', () => {
+      const f = fixture();
+      const jourIso = (n) => U.isoDay(U.addDays(today, -n));
+      f.data.commandes = [
+        { id: 'o1', compteId: 'k2', date: jourIso(200), montantHT: 5000 },
+        { id: 'o2', compteId: 'k2', date: jourIso(150), montantHT: 3000 },
+        { id: 'o3', compteId: 'k2', date: jourIso(400), montantHT: 9999 }, // plus de 12 mois : exclue
+        { id: 'o4', compteId: 'k1', date: jourIso(10), montantHT: 7000 }, // client actif : exclu
+      ];
+      f.der = D.derive(f.data, today);
+      const r = calculer(f);
+      expect(r.synthese.caRisqueSansVisitePrevue).toBe(8000);
+      expect(r.synthese.risquesSansVisitePrevue).toBe(1);
+      const t = { id: 't', commercialId: 'c1', date: U.isoDay(U.addDays(today, 3)), etapes: [{ compteId: 'k2' }] };
+      f.data.tournees = [t];
+      expect(calculer(f).synthese.caRisqueSansVisitePrevue).toBe(0);
+    });
+    it('taux de transformation : visites avec devis ou commande ÷ visites', () => {
+      // 4 visites sur 4 semaines : positif, devis demandé, commande, sans compte-rendu
+      const r = calculer(fixture());
+      expect(r.synthese.partTransformation).toBeCloseTo(0.5);
+      expect(r.lignes[0].partTransformation).toBeCloseTo(0.5);
+    });
+    it('temps chez les clients : durée des visites ÷ (visites + route)', () => {
+      const r = calculer(fixture());
+      const kmJour = 2 * G.haversineKm(base, { lat: 46.1, lng: 2 }) * P.coefRoutier;
+      const routeMin = (kmJour / P.vitesseMoyenneKmh) * 60;
+      expect(r.synthese.partTempsClients).toBeCloseTo(60 / (60 + routeMin), 1e-6);
+      const f = fixture();
+      f.data.visites.forEach((v) => (v.dureeMin = 120));
+      expect(calculer(f).synthese.partTempsClients).toBeCloseTo(120 / (120 + routeMin), 1e-6);
+    });
+    it('comparaison avec la période précédente, si l’historique la couvre', () => {
+      const r = calculer(fixture());
+      expect(r.precedent.synthese.visites).toBe(0);
+      expect(calculer(fixture(), { periodeJours: 365 }).precedent).toBe(null);
+    });
+    it('visites par semaine sur les 8 dernières semaines complètes, objectif d’équipe', () => {
+      const r = calculer(fixture());
+      expect(r.semaines.length).toBe(8);
+      expect(r.semaines.reduce((s, x) => s + x.visites, 0)).toBe(4);
+      expect(r.semaines[7].debut).toBe('2026-11-09');
+      expect(r.objectifEquipe).toBe(10);
+    });
+    it('résultat des visites, avec les visites sans compte-rendu', () => {
+      const r = calculer(fixture());
+      expect([r.resultats.commande, r.resultats.devis_demande, r.resultats.positif, r.resultats.sans]).toEqual([1, 1, 1, 1]);
+    });
   });
 
   // ---------------------------------------------------------------- données
