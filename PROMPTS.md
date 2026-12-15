@@ -114,3 +114,17 @@ pour les données comptes, il faut héberger les données du contact non ? est-c
 ## 2026-12-15
 
 tu peux donc valider cette partie, ajuster le SPEC et les éléments nécessaires puis le code de l'app. dis moi s'il y a des étapes à faire avant de mon côté
+
+## 2026-12-15
+
+donne moi les tables à créer une par une pour que je puisse le faire dans mon projet supabase
+
+
+## 2026-12-15
+
+https://euqzccocikmishkhlmyh.supabase.co / sb_publishable_[clé publique fournie]
+
+
+## 2026-12-15
+
+je l'ai fais et tu peux commité sur Github avec la clé publique

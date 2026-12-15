@@ -211,9 +211,13 @@ begin
     execute format('create policy "ajout pour tous" on public.%I for insert to anon, authenticated with check (true)', t);
     -- par défaut : ni modification ni suppression. TRUNCATE échappe à la RLS : droits retirés aussi.
     execute format('revoke update, delete, truncate on public.%I from anon, authenticated', t);
+    -- les projets récents ne donnent aucun droit par défaut sur les nouvelles tables : on les accorde.
+    execute format('grant select, insert on public.%I to anon, authenticated', t);
   end loop;
 end
 $$;
+grant usage on schema public to anon, authenticated;
+grant usage on all sequences in schema public to anon, authenticated;
 
 -- Tournées et leurs étapes : préparées et ajustées à l'étape 3 (ordre, durée, date,
 -- rendez-vous confirmé, plusieurs jours, prospection), et supprimables.

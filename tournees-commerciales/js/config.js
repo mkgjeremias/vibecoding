@@ -13,7 +13,7 @@
 window.TC = window.TC || {};
 window.TC.config = {
   supabase: {
-    url: '',
-    clePublique: '',
+    url: 'https://euqzccocikmishkhlmyh.supabase.co',
+    clePublique: 'sb_publishable_QeX9xfUd2HKjG3CkGs-57g_yYQWHNoe',
   },
 };
