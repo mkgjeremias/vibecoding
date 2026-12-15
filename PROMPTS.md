@@ -94,3 +94,7 @@ Modifications de fond. Commercial : lui poser des questions sur ses objectifs du
 ## 2026-12-15
 
 Validation du plan : 1 oui (tournée suggérée comme point de départ), 2 oui (adresse CRM en paramètre, boutons grisés tant qu'elle est vide), 3 non, dictée par le clavier du téléphone, 4 oui (4 tuiles : visites/semaine, CA avec évolution %, transformation, km et CO2).
+
+## 2026-12-15
+
+oui (push sur GitHub et mise à jour de la page partagée)
