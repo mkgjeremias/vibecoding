@@ -563,6 +563,26 @@
       const r = calculer(fixture());
       expect([r.resultats.commande, r.resultats.devis_demande, r.resultats.positif, r.resultats.sans]).toEqual([1, 1, 1, 1]);
     });
+    it('CA : commandes datées dans la période, comparé à la période précédente, filtré par activité', () => {
+      const f = fixture();
+      f.data.commandes = [
+        { id: 'o1', compteId: 'k1', date: U.isoDay(U.addDays(today, -5)), montantHT: 3000 },
+        { id: 'o2', compteId: 'k2', date: U.isoDay(U.addDays(today, -10)), montantHT: 1000 },
+        { id: 'o3', compteId: 'k1', date: U.isoDay(U.addDays(today, -40)), montantHT: 2000 },
+        { id: 'o4', compteId: 'k1', date: U.isoDay(U.addDays(today, 3)), montantHT: 9999 },
+      ];
+      const r = calculer(f);
+      expect(r.synthese.ca).toBe(4000);
+      expect(r.precedent.synthese.ca).toBe(2000);
+      expect(calculer(f, { activite: 'ventilation' }).synthese.ca).toBe(3000);
+    });
+    it('CO₂ : km parcourus × facteur d’émission (paramètre)', () => {
+      const f = fixture();
+      const r = calculer(f);
+      expect(r.synthese.co2Kg).toBeCloseTo(r.synthese.km * 0.2, 1e-6);
+      f.data.parametres = Object.assign({}, P, { co2KgParKm: 0.1 });
+      expect(calculer(f).synthese.co2Kg).toBeCloseTo(r.synthese.km * 0.1, 1e-6);
+    });
   });
 
   // ---------------------------------------------------------------- données

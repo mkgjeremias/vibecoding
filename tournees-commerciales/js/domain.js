@@ -472,12 +472,20 @@ window.TC = window.TC || {};
    * - km : chaque journée = domicile → visites dans l'ordre de l'heure → domicile (vol d'oiseau × coefficient) ;
    * - temps chez les clients = durée des visites ÷ (durée des visites + temps de route, sans marge) ;
    * - taux de transformation = visites ayant donné un devis ou une commande ÷ visites ;
-   * - CA à risque = CA 12 mois des clients à risque sans visite prévue (statuts calculés à la date de fin).
+   * - CA à risque = CA 12 mois des clients à risque sans visite prévue (statuts calculés à la date de fin) ;
+   * - CA = montant HT des commandes datées dans la période ; CO₂ = km × facteur d'émission (paramètre).
    */
   D.indicateursPeriode = function (o) {
     const { data, der, fin, p, comptes, okActivite, prevus } = o;
-    const visites = o.visitesEntre(U.isoDay(U.addDays(fin, -o.periodeJours)), U.isoDay(fin));
+    const debutIso = U.isoDay(U.addDays(fin, -o.periodeJours)), finIso = U.isoDay(fin);
+    const visites = o.visitesEntre(debutIso, finIso);
     const semaines = o.periodeJours / 7;
+    // CA : commandes de la période, pour les comptes des commerciaux et de l'activité filtrés
+    const caParCom = new Map(o.commerciaux.map((c) => [c.id, 0]));
+    for (const cmd of data.commandes || []) {
+      const c = comptes.get(cmd.compteId);
+      if (cmd.date >= debutIso && cmd.date < finIso && c && okActivite(c) && caParCom.has(c.commercialId)) caParCom.set(c.commercialId, caParCom.get(c.commercialId) + cmd.montantHT);
+    }
 
     const parCom = new Map(o.commerciaux.map((c) => [c.id, { km: 0, routeMin: 0, rdvMin: 0 }]));
     const jours = new Map();
@@ -513,6 +521,8 @@ window.TC = window.TC || {};
         visitesSemaine,
         alerteVisites: visitesSemaine < p.objectifVisitesSemaine,
         km: e.km,
+        co2Kg: e.km * (p.co2KgParKm || 0),
+        ca: caParCom.get(com.id),
         kmParVisite: vs.length ? e.km / vs.length : 0,
         routeMin: e.routeMin,
         rdvMin: e.rdvMin,
@@ -537,6 +547,9 @@ window.TC = window.TC || {};
         visites: visites.length,
         visitesSemaineParCommercial: lignes.length ? visites.length / semaines / lignes.length : 0,
         kmParVisite: visites.length ? somme('km') / visites.length : 0,
+        km: somme('km'),
+        co2Kg: somme('co2Kg'),
+        ca: somme('ca'),
         devis: somme('devis'),
         commandes: somme('commandes'),
         partCompteRendu: visites.length ? visites.filter((v) => v.resultat).length / visites.length : 0,

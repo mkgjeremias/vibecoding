@@ -1060,6 +1060,16 @@
     const fleche = Math.abs(d) < 1e-9 ? '=' : d > 0 ? '▲' : '▼';
     return '<small class="evol"><span aria-hidden="true">' + fleche + '</span> ' + signe(d, fmt(Math.abs(d))) + ' vs période précédente</small>';
   }
+  /** Évolution en pourcentage de la valeur précédente (CA, km). */
+  function evolutionPct(cur, prev) {
+    if (prev == null) return evolution(cur, null);
+    if (!prev) return '<small class="evol">— pas de base de comparaison</small>';
+    const r = (cur - prev) / prev;
+    const txt = Math.abs(r) < 0.1 ? virgule(Math.abs(r) * 100) : U.fmtNombre(Math.round(Math.abs(r) * 100));
+    return '<small class="evol"><span aria-hidden="true">' + (Math.abs(r) < 0.0005 ? '=' : r > 0 ? '▲' : '▼') + '</span> ' + signe(r, txt + ' %') + ' vs période précédente</small>';
+  }
+  /** Émissions en kg (moins d'une tonne) ou en tonnes. */
+  const fmtCo2 = (kg) => (kg < 1000 ? U.fmtNombre(Math.round(kg)) + ' kg' : virgule(kg / 1000) + ' t') + ' de CO₂';
 
   /** Barres verticales (visites par semaine) avec ligne d'objectif ; orange sous l'objectif. */
   function graphiqueSemaines(semaines, objectif) {
@@ -1146,13 +1156,15 @@
     const p = P();
     return (
       '<div class="tableau-defilant"><table class="equipe"><thead><tr>' +
-      '<th>Commercial</th><th class="nombre">Visites / semaine</th><th class="nombre">Km / visite</th><th class="nombre">Clients A et B vus dans leur fréquence</th>' +
+      '<th>Commercial</th><th class="nombre">Visites / semaine</th><th class="nombre">CA commandé (HT)</th><th class="nombre">Km / visite</th><th class="nombre">CO₂</th><th class="nombre">Clients A et B vus dans leur fréquence</th>' +
       '<th class="nombre">Clients à risque sans visite prévue</th><th class="nombre">CA 12 mois de ces clients</th><th class="nombre">Visites avec compte-rendu</th>' +
       '<th class="nombre">Visites avec devis ou commande</th><th class="nombre">Devis demandés</th><th class="nombre">Commandes</th>' +
       '</tr></thead><tbody>' + lignes.map((l) =>
         '<tr><td><b>' + esc(l.commercial.prenom + ' ' + l.commercial.nom) + '</b><div class="meta">' + esc(secteur(l.commercial.secteurId).nom) + '</div></td>' +
         '<td class="nombre">' + (l.alerteVisites ? '<span class="sous-objectif">' : '<span>') + virgule(l.visitesSemaine) + '</span></td>' +
+        '<td class="nombre">' + U.fmtEuro(l.ca) + '</td>' +
         '<td class="nombre">' + U.fmtNombre(l.kmParVisite) + '</td>' +
+        '<td class="nombre">' + fmtCo2(l.co2Kg).replace(' de CO₂', '') + '</td>' +
         '<td class="nombre">' + pct(l.partABDansFrequence) + '</td>' +
         '<td class="nombre">' + l.risquesSansVisitePrevue + '</td>' +
         '<td class="nombre">' + U.fmtEuro(l.caRisqueSansVisitePrevue) + '</td>' +
@@ -1180,7 +1192,8 @@
         ? ', comparé au ' + U.fmtDate(U.isoDay(U.addDays(debut, -f.periodeJours))) + ' – ' + U.fmtDate(U.isoDay(U.addDays(debut, -1))) + '.'
         : '. Pas de comparaison : l’historique ne couvre pas la période précédente.');
 
-    const tuile = (val, lib, evol, cls) => '<div class="tuile' + (cls || '') + '"><b>' + val + '</b><span>' + lib + '</span>' + evol + '</div>';
+    const tuile = (etiquette, val, lib, evol, cls) =>
+      '<div class="tuile' + (cls || '') + '"><span class="etiquette">' + etiquette + '</span><b>' + val + '</b><span>' + lib + '</span>' + evol + '</div>';
     const pts = (d) => Math.round(d * 100) + ' pts';
     const sousObjectif = s.visitesSemaineParCommercial < objectif;
 
@@ -1198,16 +1211,13 @@
       '<label>Activité <select data-action="pil-activite"><option value="toutes">Toutes</option>' + D.ACTIVITES.map((a) =>
         '<option value="' + a + '"' + (f.activite === a ? ' selected' : '') + '>' + D.ACTIVITE_LABEL[a] + '</option>').join('') + '</select></label>' +
       '</div><p class="aide periode">' + esc(periodeTexte) + '</p></section>' +
-      // 2. six tuiles
+      // 2. quatre tuiles : activité, chiffre d'affaires, efficacité, impact
       '<div class="tuiles">' +
-      tuile(virgule(s.visitesSemaineParCommercial), 'visites par semaine et par commercial · objectif ' + objectif,
+      tuile('Visites', virgule(s.visitesSemaineParCommercial), 'par semaine et par commercial · objectif ' + objectif,
         evolution(s.visitesSemaineParCommercial, prev('visitesSemaineParCommercial'), (d) => virgule(d)), sousObjectif ? ' sous-objectif' : ' objectif-atteint') +
-      tuile(pct(s.partABDansFrequence), 'clients A et B vus dans leur fréquence', evolution(s.partABDansFrequence, prev('partABDansFrequence'), pts)) +
-      tuile(pct(s.partTransformation), 'des visites avec devis ou commande', evolution(s.partTransformation, prev('partTransformation'), pts)) +
-      tuile(U.fmtEuro(s.caRisqueSansVisitePrevue), 'CA 12 mois des clients à risque sans visite prévue (' + U.nb(s.risquesSansVisitePrevue, 'client') + ')',
-        evolution(s.caRisqueSansVisitePrevue, prev('caRisqueSansVisitePrevue'), (d) => U.fmtEuro(d))) +
-      tuile(U.fmtKm(s.kmParVisite), 'par visite (estimés)', evolution(s.kmParVisite, prev('kmParVisite'), (d) => U.fmtKm(d))) +
-      tuile(pct(s.partTempsClients), 'du temps de tournée passé chez les clients', evolution(s.partTempsClients, prev('partTempsClients'), pts)) +
+      tuile('Chiffre d’affaires', U.fmtEuro(s.ca), 'commandes HT de la période', evolutionPct(s.ca, prev('ca')), ' tuile-ca') +
+      tuile('Transformation', pct(s.partTransformation), 'des visites avec devis ou commande', evolution(s.partTransformation, prev('partTransformation'), pts)) +
+      tuile('Km et CO₂', U.fmtKm(s.km), '≈ ' + fmtCo2(s.co2Kg) + ' · ' + U.fmtKm(s.kmParVisite) + ' par visite', evolutionPct(s.km, prev('km')), ' tuile-co2') +
       '</div>' +
       // 3. visites par semaine de l'équipe
       '<section class="panneau"><h2>Visites par semaine de l’équipe</h2>' +

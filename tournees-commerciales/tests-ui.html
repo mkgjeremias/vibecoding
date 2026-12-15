@@ -224,8 +224,10 @@
       changer($('#profil'), 'manager');
       const liens = $$('#nav a').map((a) => a.textContent);
       verifier(liens.join(',') === 'Pilotage,Paramètres', 'navigation direction : ' + liens.join(','));
-      verifier($$('.tuile').length === 6, '6 tuiles');
-      verifier($$('.tuile .evol').length === 6 && /vs période précédente/.test(texte('.tuile .evol')), 'évolution vs période précédente');
+      verifier($$('.tuile').length === 4, '4 tuiles');
+      verifier(/%/.test(texte('.tuile-ca .evol')), 'évolution du CA en %');
+      verifier(/kg de CO₂|t de CO₂/.test(texte('.tuile-co2')), 'émissions de CO₂ calculées sur les km');
+      verifier($$('.tuile .evol').length === 4 && /vs période précédente/.test(texte('.tuile .evol')), 'évolution vs période précédente');
       verifier($('.tuile').classList.contains('sous-objectif') || $('.tuile').classList.contains('objectif-atteint'), 'tuile visites comparée à l’objectif');
       verifier($$('svg.graphique .marque').length === 8 && $('svg.graphique .objectif'), 'graphique 8 semaines avec objectif');
       verifier($$('.barre-empilee .segment').length >= 3, 'barre empilée des résultats');

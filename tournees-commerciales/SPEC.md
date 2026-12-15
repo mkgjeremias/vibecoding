@@ -56,13 +56,13 @@ FC est un découpage provisoire et très étendu. Il sert de démonstration des 
 
 Dans l'ordre de l'écran :
 1. **Filtres** : période, secteur, activité. Comparaison automatique avec la période précédente de même durée (indisponible pour 12 mois, l'historique de démonstration couvrant un an).
-2. **Six tuiles** avec leur évolution :
+2. **Quatre tuiles** avec leur évolution :
    - visites par semaine et par commercial, par rapport à l'objectif ;
-   - clients A et B vus dans leur fréquence ;
-   - part des visites avec devis ou commande ;
-   - CA 12 mois des clients à risque sans visite prévue, avec le nombre de clients ;
-   - km par visite ;
-   - part du temps de tournée passé chez les clients (durée des visites ÷ visites + route).
+   - chiffre d'affaires : commandes HT datées dans la période, évolution en % ;
+   - transformation : part des visites avec devis ou commande ;
+   - km parcourus et émissions de CO₂ (km × facteur réglable, 0,2 kg/km par défaut, ordre de grandeur ADEME), avec les km par visite ; évolution en %.
+
+   Les autres indicateurs (clients A et B vus dans leur fréquence, clients à risque sans visite prévue et leur CA, compte-rendus, temps chez les clients) restent dans le tableau détaillé par commercial, avec le CA et le CO₂.
 3. **Visites par semaine de l'équipe** sur 8 semaines complètes, avec la ligne d'objectif.
 4. **Résultat des visites** : barre empilée (commande, devis, positif, neutre, négatif, absent, sans compte-rendu).
 5. **Activités** : part du portefeuille et part des visites.
