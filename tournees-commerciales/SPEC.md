@@ -73,7 +73,11 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
 
 ## Données et règles
 
-- Le modèle comprend : secteur, commercial, compte (type, une ou plusieurs activités : fumisterie individuelle, fumisterie tertiaire, ventilation, industrie), visite, échange, devis, commande et tournée.
+- Le modèle comprend : secteur, commercial, compte (type, une ou plusieurs activités : fumisterie individuelle, fumisterie tertiaire, ventilation, industrie), contact (une ou plusieurs personnes par compte, dont un contact principal), visite, échange, devis, commande et tournée.
+- **Stockage** : base Supabase (tables et règles dans `supabase/schema.sql`), lue et écrite par son API REST avec de simples appels `fetch`, sans bibliothèque. L'adresse du projet et la clé publique se renseignent dans `js/config.js` ; vide, l'application garde les données de démonstration dans le navigateur (prototype, tests, page partagée).
+  - Droits : tout le monde lit et ajoute. Modification seulement pour les tournées et leurs étapes, le compte-rendu d'une visite, les champs de la fiche compte (important, étape du prospect, prochaine action) et les contacts. Suppression seulement pour les tournées (et leurs étapes) et les contacts (RGPD). Les paramètres sont ajoutés à chaque enregistrement, le plus récent fait foi.
+  - Les enregistrements partent dans l'ordre ; sans réseau, ils attendent sur l'appareil et partent au retour de la connexion. Une base vide propose de charger les données de démonstration. « Réinitialiser les données » n'existe qu'en stockage local.
+  - Statuts, comptes à voir, priorité, CA 12 mois, km et horaires ne sont pas stockés : ils sont recalculés.
 - **Fréquence de visite** réglable : A tous les 42 jours (6 semaines), B tous les 91 jours (3 mois), C tous les 182 jours (6 mois). Un compte est **à voir** s'il est en retard sur sa fréquence, s'il est client à risque, s'il a un devis en attente, ou si c'est un prospect chaud.
 - **Statuts calculés** :
   - client à risque : aucune visite depuis 120 jours, ou CA des 6 derniers mois en baisse de plus de 30 % quand la référence atteint 3 000 € ;
@@ -91,8 +95,9 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
 ## Contraintes
 
 - HTML, CSS et JavaScript **sans framework, sans build ni installation**. Seule bibliothèque : Leaflet, en copie locale.
-- Aucun appel réseau autre que les tuiles du fond de carte (Plan IGN).
-- Points de branchement préservés : DataService (futur Dynamics) et fournisseur d'itinéraire (future API routière).
+- Appels réseau limités au fond de carte (Plan IGN) et aux applications de fonctionnement de l'entreprise (base de données Supabase, CRM Dynamics 365). Aucun autre service externe.
+- **Données privées** : les données réelles (comptes, contacts, chiffre d'affaires) sont confidentielles. Elles ne doivent être accessibles qu'avec la clé secrète, jamais écrite dans la page. La clé publique est réservée aux données fictives de démonstration.
+- Points de branchement préservés : DataService (stockage local ou Supabase ; Dynamics plus tard) et fournisseur d'itinéraire (future API routière).
 - **Aucune géolocalisation** du commercial.
 - Interface en français avec le vocabulaire du terrain.
 - **Charte graphique** : design system Jeremias. Bleu `#004f9f` pour les titres, la barre du haut et les boutons principaux ; bleu clair `#009fe3`, vert clair `#a5c715`, orange `#f18825` et orange clair `#fbba00` pour les graphiques et les statuts ; filet jaune `#ffed00` sous la barre. Texte courant bleu-gris foncé, fond clair, boutons et étiquettes en pastilles arrondies. Police Gotham si elle est installée sur le poste (elle n'est pas copiée dans le projet, car elle est sous licence), sinon la police système. Seul le rouge, hors charte, signale un blocage.

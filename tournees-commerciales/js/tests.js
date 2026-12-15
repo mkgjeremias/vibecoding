@@ -585,6 +585,49 @@
     });
   });
 
+  describe('Stockage Supabase : conversion des données', () => {
+    const today = new Date(2026, 10, 17);
+    const data = TC.seed.generer(today, P);
+    const S = TC.supabase;
+    const lignes = S.versLignes(data);
+    const retour = S.depuisLignes(lignes);
+    // JSON.parse(JSON.stringify()) : comparaison comme après un aller-retour par l'API
+    const copie = (x) => JSON.parse(JSON.stringify(x));
+    it('une ligne par objet, un contact principal par compte', () => {
+      expect(lignes.comptes.length).toBe(data.comptes.length);
+      expect(lignes.contacts.length).toBe(data.comptes.length);
+      expect(lignes.tournee_etapes.length).toBe(data.tournees.reduce((s, t) => s + t.etapes.length, 0));
+      expect(lignes.visites[0].compte_id).toBe(data.visites[0].compteId);
+    });
+    it('aller-retour sans perte : secteurs, commerciaux, comptes et contacts', () => {
+      expect(copie(retour.secteurs)).toEqual(copie(data.secteurs));
+      expect(copie(retour.commerciaux)).toEqual(copie(data.commerciaux));
+      const tri = (l) => l.slice().sort((a, b) => a.id.localeCompare(b.id)).map((c) => Object.keys(c).sort().reduce((o, k) => ((o[k] = c[k]), o), {}));
+      expect(copie(tri(retour.comptes))).toEqual(copie(tri(data.comptes)));
+    });
+    it('aller-retour sans perte : visites, devis, commandes, échanges', () => {
+      const norm = (l) => copie(l).map((x) => Object.keys(x).sort().reduce((o, k) => ((o[k] = x[k]), o), {}));
+      expect(norm(retour.visites)).toEqual(norm(data.visites));
+      expect(norm(retour.devis)).toEqual(norm(data.devis));
+      expect(norm(retour.commandes)).toEqual(norm(data.commandes));
+      expect(norm(retour.echanges)).toEqual(norm(data.echanges));
+    });
+    it('tournées : étapes dans l’ordre, rendez-vous confirmés et heures conservés', () => {
+      const t = Object.assign({}, data.tournees[0], { multiJours: true, prospection: [1] });
+      t.etapes = [{ compteId: t.etapes[1].compteId, confirme: true, heureConfirmee: 570, dureeMin: 90 }, { compteId: t.etapes[0].compteId }];
+      const l = S.tourneeVersLignes(t);
+      expect(l.etapes.map((e) => e.ordre)).toEqual([1, 2]);
+      const r = S.depuisLignes(Object.assign({}, lignes, { tournees: [l.tournee], tournee_etapes: l.etapes.slice().reverse() })).tournees[0];
+      const cles = (l) => l.map((e) => Object.keys(e).sort().reduce((o, k) => ((o[k] = e[k]), o), {}));
+      expect(cles(r.etapes)).toEqual(cles(t.etapes));
+      expect([r.multiJours, r.prospection, r.date]).toEqual([true, [1], t.date]);
+    });
+    it('modifications envoyées : seulement les champs autorisés par la base', () => {
+      expect(Object.keys(S.compteModifiable(data.comptes[0])).sort()).toEqual(['etape', 'etape_modifiee_le', 'important', 'prochaine_action_date', 'prochaine_action_libelle']);
+      expect(Object.keys(S.compteRendu(data.visites[0])).sort()).toEqual(['date_relance', 'duree_min', 'note', 'prochaine_action', 'resultat']);
+    });
+  });
+
   // ---------------------------------------------------------------- données
   describe('Données de démonstration', () => {
     const today = new Date(2026, 10, 17);

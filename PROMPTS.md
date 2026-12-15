@@ -98,3 +98,19 @@ Validation du plan : 1 oui (tournée suggérée comme point de départ), 2 oui (
 ## 2026-12-15
 
 oui (push sur GitHub et mise à jour de la page partagée)
+
+## 2026-12-15
+
+Lis la rubrique "données" de SPEC.md. propose moi les tables nécessaires et explique-les simplement. puis écris le script SQL pour les créer dans Supabase, avec la sécruité RLS activée :  tout le monde peut lire et ajouter, personne ne peut modifier ni supprimer. si mon app a besoin de modifier ou supprimer, dis le moi. ne modifie pas encore l'app
+
+## 2026-12-15
+
+1. j'autorise uniquement les liens entre des app de fonctionnement 2. effectivement là ce sont des données fictives mais on peut mentionner le fait que ce soit des données privées et donc dans la clé secrete. on peut ajouter l'info dans le SPEC sans trop de détail
+
+## 2026-12-15
+
+pour les données comptes, il faut héberger les données du contact non ? est-ce qu'il faut une autre table pour ça ? ou dans la même table que compte. explique moi pourquoi Supabase contourne les règles de sécurité ? oui on peut modifier et supprimer ces éléments
+
+## 2026-12-15
+
+tu peux donc valider cette partie, ajuster le SPEC et les éléments nécessaires puis le code de l'app. dis moi s'il y a des étapes à faire avant de mon côté

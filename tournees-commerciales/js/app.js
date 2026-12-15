@@ -35,10 +35,8 @@
     A.comptesParId = new Map(A.data.comptes.map((c) => [c.id, c]));
     A.der = D.derive(A.data, A.today);
   }
-  function charger() {
-    A.data = TC.dataService.load();
-    indexer();
-  }
+  /** Données dans la base partagée (Supabase) plutôt que dans ce navigateur. */
+  const enBase = () => TC.dataService.mode === 'supabase';
   const compte = (id) => A.comptesParId.get(id);
   const commercial = (id) => A.data.commerciaux.find((c) => c.id === id);
   const secteur = (id) => A.data.secteurs.find((s) => s.id === id);
@@ -995,7 +993,7 @@
       '<div class="puces">' + relances.map((r) => '<button type="button" data-action="cr-puce-relance" data-v="' + U.isoDay(U.addDays(A.today, r[1])) + '">' + r[0] + '</button>').join('') + '</div>' +
       '<label>Note <textarea name="note" id="cr-note" rows="5" autocapitalize="sentences" spellcheck="true" placeholder="Ce qui a été dit, les besoins, les suites…">' + esc(v && v.note ? v.note : '') + '</textarea></label>' +
       '<p class="dictee"><span aria-hidden="true">🎤</span> <b>Pour dicter</b> : touchez la note, puis le micro du clavier de votre téléphone. Le texte s’écrit tout seul, il ne reste qu’à relire.</p>' +
-      '<p class="aide">Enregistré sur cet appareil, même sans réseau.</p>' +
+      '<p class="aide">' + (enBase() ? 'Envoyé à la base ; sans réseau, il attend sur cet appareil et part dès que la connexion revient.' : 'Enregistré sur cet appareil, même sans réseau.') + '</p>' +
       '<div class="actions"><button type="submit" class="primaire">Enregistrer</button><button type="button" data-action="cr-fermer">Annuler</button></div>' +
       '</form>'
     );
@@ -1353,9 +1351,13 @@
             ? '<label class="case"><input type="checkbox" id="param-' + cle + '" data-param="' + cle + '"' + (p[cle] ? ' checked' : '') + '> ' + lib + '</label>'
             : '<label class="param">' + lib + ' <input type="' + type + '" id="param-' + cle + '" data-param="' + cle + '" value="' + esc(p[cle]) + '"' + (pas ? ' step="' + pas + '" min="0"' : '') + (type === 'url' ? ' placeholder="https://nom-instance.crm4.dynamics.com"' : '') + '></label>').join('') +
         '</section>').join('') +
-      '<section class="panneau"><h2>Données de démonstration</h2><p class="aide">Données fictives générées le ' + U.fmtDate(A.data.dateDonnees) +
-      '. Les modifications sont stockées dans ce navigateur uniquement.</p>' +
-      '<button class="danger" data-action="reinitialiser">Réinitialiser les données</button></section></div>'
+      (enBase()
+        ? '<section class="panneau"><h2>Données</h2><p class="aide">Données enregistrées dans la base Supabase, partagées par toute l’équipe' +
+          (TC.dataService.enAttente() ? ' · ' + U.nb(TC.dataService.enAttente(), 'enregistrement') + ' en attente d’envoi sur cet appareil' : '') + '.</p></section>'
+        : '<section class="panneau"><h2>Données de démonstration</h2><p class="aide">Données fictives générées le ' + U.fmtDate(A.data.dateDonnees) +
+          '. Les modifications sont stockées dans ce navigateur uniquement.</p>' +
+          '<button class="danger" data-action="reinitialiser">Réinitialiser les données</button></section>') +
+      '</div>'
     );
   }
   function changerParametre(el) {
@@ -1790,9 +1792,55 @@
     document.querySelectorAll('li.etape.glisse, li.etape.cible').forEach((x) => x.classList.remove('glisse', 'cible'));
   }
 
+  /*
+   * Démarrage. Stockage local : données disponibles tout de suite.
+   * Supabase : lecture asynchrone, avec un écran d'attente, d'erreur ou de base vide.
+   */
   function demarrer() {
-    charger();
+    const vue = document.getElementById('vue');
+    let r;
+    try {
+      r = TC.dataService.load();
+    } catch (e) {
+      r = Promise.reject(e);
+    }
+    if (!r || typeof r.then !== 'function') return lancer(r);
+    vue.innerHTML = '<section class="panneau vide">Chargement des données…</section>';
+    r.then(
+      (data) => (data.vide ? baseVide() : lancer(data)),
+      (e) => {
+        vue.innerHTML =
+          '<section class="panneau vide"><h2>Impossible de lire la base de données</h2><p>' + esc(e.message) + '</p>' +
+          '<p class="aide">Vérifiez la connexion, puis l’adresse et la clé publique dans js/config.js.</p>' +
+          '<button class="primaire" onclick="location.reload()">Réessayer</button></section>';
+      },
+    );
+  }
+  /** Base Supabase sans données : proposer d'y charger les données de démonstration. */
+  function baseVide() {
+    const vue = document.getElementById('vue');
+    vue.innerHTML =
+      '<section class="panneau accueil"><h2>La base de données est vide</h2>' +
+      '<p>Les tables existent mais ne contiennent encore aucun compte. Chargez les données de démonstration (fictives) pour commencer.</p>' +
+      '<button class="primaire grand" id="charger-demo">Charger les données de démonstration</button><p class="aide" id="progression"></p></section>';
+    document.getElementById('charger-demo').addEventListener('click', async (ev) => {
+      ev.target.disabled = true;
+      const prog = document.getElementById('progression');
+      try {
+        await TC.dataService.chargerDemo((table, i, n) => (prog.textContent = 'Envoi : ' + table + ' (' + i + ' / ' + n + ')…'));
+        prog.textContent = 'Terminé. Rechargement…';
+        location.reload();
+      } catch (e) {
+        prog.textContent = 'Échec : ' + e.message;
+        ev.target.disabled = false;
+      }
+    });
+  }
+  function lancer(data) {
+    A.data = data;
+    indexer();
     A.profil = lireProfil();
+    document.addEventListener('tc-donnees', (ev) => toast(ev.detail.message));
     document.addEventListener('click', surClic, true); // phase de capture : fonctionne aussi dans les popups de la carte
     document.addEventListener('change', surChangement);
     document.addEventListener('submit', (ev) => {

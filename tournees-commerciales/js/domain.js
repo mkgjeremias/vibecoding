@@ -5,9 +5,9 @@
  * Modèle de données (objets simples) :
  *   Secteur     { id, nom, departements[], couleur, type }
  *   Commercial  { id, prenom, nom, secteurId, couleur, domicile: { adresse, commune, lat, lng } }
- *   Compte      { id, nature: client|prospect, raisonSociale, type, activites[], adresse, codePostal, commune,
+ *   Compte      { id, crmId?, nature: client|prospect, raisonSociale, type, activites[], adresse, codePostal, commune,
  *                 departement, lat, lng, contact{}, commercialId, secteurId, potentiel: A|B|C, important,
- *                 prochaineAction?, creeLe, etape? (prospect), score? (prospect 0-100), etapeModifieeLe? }
+ *                 prochaineAction?, creeLe, etape? (prospect), score? (prospect 0-100), etapeModifieeLe?, motifPerte? }
  *   Visite      { id, compteId, commercialId, debut, dureeMin, resultat? (absent = visite sans compte-rendu),
  *                 prochaineAction?, dateRelance?, note?, tourneeId? }
  *   Echange     { id, compteId, commercialId, date, canal: appel|email|salon|autre, resume }
