@@ -360,8 +360,8 @@
       const n = k.plan.jours.length;
       return (
         '<li><button class="tournee-item" data-action="prep-ouvrir" data-id="' + t.id + '">' +
-        '<b>' + esc(libelleJour(t.date)) + '</b>' +
-        '<span>' + U.nb(k.plan.nbVisites, 'visite') + ' · ' + U.fmtKm(k.plan.totalKm) + (n > 1 ? ' · ' + n + ' jours' : '') + '</span>' +
+        '<b>' + esc(D.nomTournee(t)) + '</b>' +
+        '<span>' + esc(libelleJour(t.date)) + ' · ' + U.nb(k.plan.nbVisites, 'visite') + ' · ' + U.fmtKm(k.plan.totalKm) + (n > 1 ? ' · ' + n + ' jours' : '') + '</span>' +
         '<span class="meta">' + esc((t.departements || []).map((d) => D.DEPARTEMENTS[d] || d).join(', ')) + '</span>' +
         badgeStatutTournee(k) + '</button></li>'
       );
@@ -756,6 +756,8 @@
     return (
       '<div class="grille-prep"><section class="panneau"><h2>3. Caler les rendez-vous</h2>' +
       '<p class="aide">Appelez chaque compte en proposant l’heure indiquée, puis cliquez sur « Rendez-vous confirmé ». Glissez les visites pour changer l’ordre : horaires et kilomètres sont recalculés.</p>' +
+      '<label class="champ-nom">Nom de la tournée <input type="text" maxlength="' + D.NOM_TOURNEE_MAX + '" value="' + esc(t.nom || '') + '"' +
+      ' placeholder="' + esc(D.nomTournee({ departements: t.departements })) + '" data-action="nom-tournee"></label>' +
       '<div class="titre-ligne"><label class="champ-date">' + (n > 1 ? 'Premier jour' : 'Date') + ' <input type="date" value="' + t.date + '" data-action="date-tournee"></label>' +
       '<div class="actions"><button data-action="optimiser"' + (t.etapes.length < 2 ? ' disabled' : '') + '>Recalculer le meilleur ordre</button>' +
       '<button class="lien danger" data-action="supprimer-tournee">Supprimer la tournée</button></div></div>' +
@@ -937,7 +939,7 @@
     const depuis = j.planning.depuis === 0 ? 'du domicile' : 'de ' + esc(k.points[j.planning.depuis].nom);
     let html =
       '<div class="mobile"><label class="selecteur">Tournée <select data-action="ma-tournee">' +
-      tours.map((y) => '<option value="' + y.t.id + '"' + (y.t.id === t.id ? ' selected' : '') + '>' + esc(U.fmtDateCourte(y.t.date)) +
+      tours.map((y) => '<option value="' + y.t.id + '"' + (y.t.id === t.id ? ' selected' : '') + '>' + esc(D.nomTournee(y.t)) + ' · ' + esc(U.fmtDateCourte(y.t.date)) +
         (y.k.plan.jours.length > 1 ? ' (' + y.k.plan.jours.length + ' jours)' : '') + ' · ' + U.nb(y.k.plan.nbVisites, 'visite') + '</option>').join('') +
       '</select></label>';
     if (k.plan.jours.length > 1) {
@@ -1714,6 +1716,15 @@
       case 'prep-a-voir':
         A.prep.aVoirSeulement = el.checked;
         render();
+        break;
+      case 'nom-tournee':
+        if (t) {
+          const nom = el.value.trim().slice(0, D.NOM_TOURNEE_MAX);
+          majTournee(t, (x) => {
+            if (nom) x.nom = nom;
+            else delete x.nom;
+          });
+        }
         break;
       case 'date-tournee':
         if (el.value && t) {

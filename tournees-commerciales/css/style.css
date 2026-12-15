@@ -7,10 +7,10 @@
   --vertclair: #a5c715;
   --orange: #f18825;
   --orangeclair: #fbba00;
-  /* rÃ´les dans l'application */
+  /* rôles dans l'application */
   --fond: #f4f7fb;
   --panneau: #ffffff;
-  --texte: #1c2b40;          /* texte courant bleu-gris foncÃ© */
+  --texte: #1c2b40;          /* texte courant bleu-gris foncé */
   --secondaire: #3d4f66;
   --discret: #5f6f84;
   --bord: #dfe6ef;
@@ -19,7 +19,7 @@
   --marque: var(--bleu);
   --accent: var(--bleu);
   --accent-clair: #e6eef7;
-  --danger: #b91c1c;          /* hors charte : rÃ©servÃ© aux blocages */
+  --danger: #b91c1c;          /* hors charte : réservé aux blocages */
   --danger-clair: #fef2f2;
   --ok: #5a7a00;              /* vert clair de la charte, assombri pour le texte */
   --ok-clair: #f3f8e2;
@@ -107,6 +107,8 @@ main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 .tournee-item span:last-child { font-size: 12.5px; color: var(--discret); }
 .tournee-item.actif { border-color: var(--accent); background: var(--accent-clair); }
 .champ-date { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.champ-nom { display: flex; flex-direction: column; gap: 4px; font-weight: 600; margin-bottom: 10px; max-width: 420px; }
+.champ-nom input { font-weight: 400; }
 .resume { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 15px; }
 .a-verifier-ligne { color: var(--attention); font-size: 13.5px; margin: 8px 0 0; }
 .bandeau { border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }

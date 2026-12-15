@@ -57,7 +57,7 @@ window.TC = window.TC || {};
   };
   const tourneeVersLignes = (t) => ({
     tournee: {
-      id: t.id, commercial_id: t.commercialId, date_debut: t.date, departements: t.departements || [], multi_jours: !!t.multiJours,
+      id: t.id, commercial_id: t.commercialId, nom: (t.nom && t.nom.trim()) || null, date_debut: t.date, departements: t.departements || [], multi_jours: !!t.multiJours,
       decoupage_refuse: !!t.decoupageRefuse, prospection: t.prospection || [], cree_le: heure(t.creeLe), modifie_le: heure(t.modifieeLe || t.creeLe),
     },
     etapes: t.etapes.map((e, i) => ({
@@ -118,7 +118,7 @@ window.TC = window.TC || {};
       commandes: l.commandes.map((o) => sansNull({ id: o.id, compteId: o.compte_id, devisId: o.devis_id, date: jour(o.date), montantHT: Number(o.montant_ht) }))
         .sort((a, b) => a.date.localeCompare(b.date)),
       tournees: l.tournees.map((t) => ({
-        id: t.id, commercialId: t.commercial_id, date: jour(t.date_debut), departements: t.departements || [], multiJours: !!t.multi_jours,
+        id: t.id, commercialId: t.commercial_id, ...(t.nom ? { nom: t.nom } : {}), date: jour(t.date_debut), departements: t.departements || [], multiJours: !!t.multi_jours,
         decoupageRefuse: !!t.decoupage_refuse, prospection: t.prospection || [], etapes: etapes.get(t.id) || [], creeLe: heure(t.cree_le), modifieeLe: heure(t.modifie_le),
       })),
     };

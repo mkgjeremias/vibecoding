@@ -13,7 +13,7 @@
  *   Echange     { id, compteId, commercialId, date, canal: appel|email|salon|autre, resume }
  *   Devis       { id, compteId, commercialId, date, montantHT, statut: en_cours|accepte|refuse, objet }
  *   Commande    { id, compteId, date, montantHT, devisId? }
- *   Tournee     { id, commercialId, date (1er jour), departements[], multiJours, decoupageRefuse,
+ *   Tournee     { id, commercialId, nom?, date (1er jour), departements[], multiJours, decoupageRefuse,
  *                 prospection: [n° de jour], etapes: [{ compteId, dureeMin?, confirme?, visiteId? }], creeLe, modifieeLe }
  */
 window.TC = window.TC || {};
@@ -273,6 +273,16 @@ window.TC = window.TC || {};
     return departements
       .map((d) => ({ d, s: score(d) }))
       .sort((a, b) => b.s[0] - a.s[0] || b.s[1] - a.s[1] || a.d.localeCompare(b.d))[0].d;
+  };
+
+  /** Longueur maximale du nom d'une tournée (même limite dans la base). */
+  D.NOM_TOURNEE_MAX = 60;
+  /** Nom affiché d'une tournée : celui donné par le commercial, sinon les départements visités. */
+  D.nomTournee = function (t) {
+    const nom = String(t.nom || '').trim();
+    if (nom) return nom;
+    const deps = (t.departements || []).map((d) => D.DEPARTEMENTS[d] || d);
+    return deps.length ? deps.join(', ') : 'Tournée';
   };
 
   /*

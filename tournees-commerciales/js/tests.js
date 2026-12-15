@@ -432,6 +432,14 @@
     });
   });
 
+  describe('Nom des tournées', () => {
+    it('nom donné par le commercial, sinon les départements visités', () => {
+      expect(D.nomTournee({ nom: 'Fumistes du Limousin', departements: ['87'] })).toBe('Fumistes du Limousin');
+      expect(D.nomTournee({ nom: '   ', departements: ['25', '39'] })).toBe('Doubs, Jura');
+      expect(D.nomTournee({ departements: [] })).toBe('Tournée');
+    });
+  });
+
   describe('Liens vers le CRM', () => {
     const c = { id: 'c1', crmId: '0f8fad5b-d9cb-469f-a165-70867728950e', raisonSociale: 'Chauffage Dupont', adresse: '2 rue Haute', codePostal: '87000', commune: 'Limoges' };
     it('sans adresse du CRM : pas de lien', () => {
@@ -621,6 +629,16 @@
       const cles = (l) => l.map((e) => Object.keys(e).sort().reduce((o, k) => ((o[k] = e[k]), o), {}));
       expect(cles(r.etapes)).toEqual(cles(t.etapes));
       expect([r.multiJours, r.prospection, r.date]).toEqual([true, [1], t.date]);
+    });
+    it('nom de la tournée : conservé s’il est donné, absent sinon (le nom par défaut n’est pas stocké)', () => {
+      const t = Object.assign({}, data.tournees[0], { nom: '  Tournée des fumistes  ' });
+      const l = S.tourneeVersLignes(t);
+      expect(l.tournee.nom).toBe('Tournée des fumistes');
+      const relire = (ligne) => S.depuisLignes(Object.assign({}, lignes, { tournees: [ligne], tournee_etapes: [] })).tournees[0];
+      expect(relire(l.tournee).nom).toBe('Tournée des fumistes');
+      const sans = S.tourneeVersLignes(Object.assign({}, data.tournees[0], { nom: undefined })).tournee;
+      expect(sans.nom).toBe(null);
+      expect('nom' in relire(sans)).toBe(false);
     });
     it('modifications envoyées : seulement les champs autorisés par la base', () => {
       expect(Object.keys(S.compteModifiable(data.comptes[0])).sort()).toEqual(['etape', 'etape_modifiee_le', 'important', 'prochaine_action_date', 'prochaine_action_libelle']);

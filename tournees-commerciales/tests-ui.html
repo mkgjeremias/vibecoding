@@ -216,6 +216,19 @@
       verifier($$('.etape').length === n, 'mêmes comptes que la suggestion');
       verifier(!$('.bandeau.proposition') && !$('.bloquant'), 'pas de découpage à reproposer, rien de bloquant');
       verifier($$('.etape button.bouton-crm[data-crm=rendezVous]').length === n, 'bouton « Créer le RDV dans le CRM » par visite');
+      // nom de la tournée : facultatif, départements proposés par défaut, repris dans les listes
+      const champNom = $('[data-action=nom-tournee]');
+      verifier(champNom && champNom.value === '' && champNom.placeholder.length > 0, 'champ nom vide, départements proposés : ' + (champNom && champNom.placeholder));
+      changer(champNom, '  Tournée des devis  ');
+      verifier($('[data-action=nom-tournee]').value === 'Tournée des devis', 'nom enregistré');
+      $('[data-action=prep-quitter]').click();
+      const item = $$('.tournee-item').find((b) => b.querySelector('b').textContent === 'Tournée des devis');
+      verifier(item, 'nom en titre dans « Mes tournées préparées »');
+      const idNommee = item.dataset.id;
+      aller('tournee');
+      verifier($$('[data-action=ma-tournee] option').some((o) => o.value === idNommee && o.textContent.startsWith('Tournée des devis · ')), 'nom dans le sélecteur de « Ma tournée »');
+      aller('preparer');
+      $('.tournee-item[data-id="' + idNommee + '"]').click();
       $('[data-action=supprimer-tournee]').click();
       $('[data-action=supprimer-tournee]').click();
       changer($('[data-action=obj-objectif][value=equilibre]'), 'equilibre');

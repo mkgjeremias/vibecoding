@@ -159,3 +159,18 @@ c'est tout bon
 
 je ne comprends pas ton dernier point au sujet de claude.ai
 et tu peux comiter
+
+
+## 2026-12-15
+
+j'ai ajouté des infos sur un compte rendu, où je peux vérifier que ce ce soit bien mis dans la base de données ?
+
+
+## 2026-12-15
+
+j'aimerai bien modifier l'app, pour qu'on puisse donner de snoms aux tournées
+
+
+## 2026-12-15
+
+oui

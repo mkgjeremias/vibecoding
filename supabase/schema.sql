@@ -103,6 +103,7 @@ create unique index contacts_un_principal on public.contacts (compte_id) where p
 create table public.tournees (
   id                text primary key default gen_random_uuid()::text,
   commercial_id     text not null references public.commerciaux (id),
+  nom               text check (char_length(nom) <= 60), -- donné par le commercial ; vide = départements visités
   date_debut        date not null,                      -- premier jour de la tournée
   departements      text[] not null default '{}',
   multi_jours       boolean not null default false,     -- découpage en plusieurs jours accepté
