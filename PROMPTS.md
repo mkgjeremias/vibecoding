@@ -86,3 +86,11 @@ Lot correctif, à traiter avec la boucle habituelle (planifier, valider, coder, 
 ## 2026-12-15
 
 oui, et me repartager le lien (push sur GitHub et mise à jour de la page partagée)
+
+## 2026-12-15
+
+Modifications de fond. Commercial : lui poser des questions sur ses objectifs du moment pour proposer des tournées ; suggestion de tournée déjà prête sur l'onglet « Préparer » ; bouton de lien direct avec le CRM ; compte-rendu possible en vocal ; suggestions plus lisibles dans les pages de choix de clients ; pour les rendez-vous, bouton direct vers le CRM pour créer le rendez-vous et envoyer un mail au client depuis le CRM. Paramètres : « fréquence de visite » et « statut des comptes » pas compris. Direction commerciale : ajouter les émissions de CO2 sur la base des km parcourus ; évolution en % du CA ; réduire le nombre de KPI pour que ce soit clair et pertinent. Globalement : utiliser le design system Jeremias pour plus de cohérence graphique.
+
+## 2026-12-15
+
+Validation du plan : 1 oui (tournée suggérée comme point de départ), 2 oui (adresse CRM en paramètre, boutons grisés tant qu'elle est vide), 3 non, dictée par le clavier du téléphone, 4 oui (4 tuiles : visites/semaine, CA avec évolution %, transformation, km et CO2).

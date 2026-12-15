@@ -7,7 +7,7 @@
   'use strict';
   const U = TC.util, R = TC.routing, D = TC.domain, esc = U.esc;
   const CLE_PROFIL = 'tournees-commerciales.profil';
-  const COULEURS_JOURS = ['#1d4ed8', '#0f766e', '#7c3aed', '#be185d', '#0369a1'];
+  const COULEURS_JOURS = ['#004f9f', '#009fe3', '#f18825', '#7a9a0a', '#fbba00'];
   const ETAPES_PREP = ['Où aller ?', 'Qui voir ?', 'Caler les rendez-vous'];
 
   const A = {
@@ -219,9 +219,9 @@
     return '<span class="raisons a-jour">' + raisonIcone('✓', 'à jour (vu ' + U.fmtAnciennete(info.derniereVisite, A.today) + ')') + '</span>';
   }
   function badgeStatutTournee(k) {
-    if (k.prete) return '<span class="badge" style="--c:#15803d">Prête</span>';
-    if (k.tousConfirmes) return '<span class="badge" style="--c:#b45309">À compléter</span>';
-    return '<span class="badge" style="--c:#64748b">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
+    if (k.prete) return '<span class="badge" style="--c:#5a7a00">Prête</span>';
+    if (k.tousConfirmes) return '<span class="badge" style="--c:#b85c00">À compléter</span>';
+    return '<span class="badge" style="--c:#5f6f84">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
   }
   function toast(msg) {
     const el = document.getElementById('toast');
@@ -297,9 +297,9 @@
   }
   /** Échelle de bleus (pâle → foncé) pour une part entre 0 et 1 : variables CSS --fond et --encre. */
   function styleCharge(t) {
-    const pal = ['#dbeafe', '#93c5fd', '#3b82f6', '#1d4ed8', '#1e3a8a'];
+    const pal = ['#e6eef7', '#9cc8ec', '#009fe3', '#004f9f', '#00305f'];
     const i = Math.min(pal.length - 1, Math.floor(Math.max(0, t) * pal.length));
-    return '--fond:' + pal[i] + ';--encre:' + (i >= 2 ? '#fff' : '#0f172a');
+    return '--fond:' + pal[i] + ';--encre:' + (i >= 2 ? '#fff' : '#1c2b40');
   }
 
   // ================================================================== PRÉPARER
@@ -386,7 +386,7 @@
       '<ul class="departements">' + lignes.map((c, i) =>
         '<li class="' + (p.departements.has(c.departement) ? 'choisi' : '') + (i === 0 && c.aVoir ? ' plus-charge' : '') + '">' +
         '<label><input type="checkbox" data-action="prep-dep" value="' + c.departement + '"' + (p.departements.has(c.departement) ? ' checked' : '') + '>' +
-        '<span class="dep-nom">' + esc(nomDep(c.departement)) + (i === 0 && c.aVoir ? ' <span class="badge" style="--c:#1d4ed8">Le plus chargé</span>' : '') + '</span>' +
+        '<span class="dep-nom">' + esc(nomDep(c.departement)) + (i === 0 && c.aVoir ? ' <span class="badge" style="--c:#004f9f">Le plus chargé</span>' : '') + '</span>' +
         '<span class="dep-total" style="' + styleCharge(max ? c.aVoir / max : 0) + '">' + c.aVoir + '</span></label>' +
         '<div class="dep-detail">' + (c.aVoir ? esc(detail(c)) : 'Rien d’urgent') + ' <span class="meta">· ' + U.nb(c.comptes, 'compte') + '</span></div></li>').join('') +
       '</ul>' +
@@ -795,7 +795,7 @@
       if (s.pauseAvantMin) html += '<li class="pause">Pause déjeuner ' + U.fmtHeure(s.arriveeMin) + ' – ' + U.fmtHeure(s.arriveeMin + s.pauseAvantMin) + '</li>';
       html +=
         '<li class="visite' + (v ? ' faite' : '') + '">' +
-        '<div class="ligne1"><span class="heure">' + U.fmtHeure(heure) + '</span><span>' + (e.confirme ? '<span class="badge" style="--c:#15803d">RDV confirmé</span> ' : '') + badgeStatut(info) + '</span></div>' +
+        '<div class="ligne1"><span class="heure">' + U.fmtHeure(heure) + '</span><span>' + (e.confirme ? '<span class="badge" style="--c:#5a7a00">RDV confirmé</span> ' : '') + badgeStatut(info) + '</span></div>' +
         '<h3><button class="lien titre" data-action="fiche" data-id="' + c.id + '">' + esc(c.raisonSociale) + '</button></h3>' +
         '<p>' + esc(c.adresse) + ', ' + esc(c.codePostal) + ' ' + esc(c.commune) + '</p>' +
         '<p>' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' (' + esc(c.contact.fonction) + ') · ' + telLien(c.contact.telephone) + '</p>' +
@@ -880,9 +880,9 @@
    * les évolutions par rapport à la période précédente restent en gris.
    * Graphiques en SVG et HTML simples, sans bibliothèque.
    */
-  const COULEUR_SOUS_OBJECTIF = '#d97706';
-  const COULEUR_NEUTRE = '#64748b';
-  const COULEURS_RESULTAT = { commande: '#1e3a8a', devis_demande: '#2563eb', positif: '#60a5fa', neutre: '#bfdbfe', negatif: '#78716c', absent: '#a8a29e', sans: '#e2e8f0' };
+  const COULEUR_SOUS_OBJECTIF = '#f18825';
+  const COULEUR_NEUTRE = '#5f6f84';
+  const COULEURS_RESULTAT = { commande: '#004f9f', devis_demande: '#009fe3', positif: '#a5c715', neutre: '#c3d3e6', negatif: '#5f6f84', absent: '#a3adba', sans: '#e6ebf1' };
   const LIBELLE_RESULTAT = Object.assign({}, D.RESULTAT_LABEL, { sans: 'Sans compte-rendu' });
   const virgule = (x, d) => x.toFixed(d === undefined ? 1 : d).replace('.', ',');
   const signe = (d, txt) => (d > 0 ? '+' : d < 0 ? '−' : '') + txt;
@@ -946,7 +946,7 @@
     const max = Math.max(0.01, ...activites.flatMap((a) => [a.partPortefeuille, a.partVisites]));
     const barre = (cls, v, titre) => '<span class="piste-h"><span class="' + cls + '" style="width:' + ((v / max) * 100).toFixed(1) + '%" title="' + esc(titre) + '"></span></span><span class="val">' + pct(v) + '</span>';
     return (
-      '<ul class="legende"><li><span class="pastille" style="--c:#cbd5e1"></span>Part du portefeuille</li><li><span class="pastille" style="--c:#475569"></span>Part des visites</li></ul>' +
+      '<ul class="legende"><li><span class="pastille" style="--c:#c3cfdd"></span>Part du portefeuille</li><li><span class="pastille" style="--c:#004f9f"></span>Part des visites</li></ul>' +
       '<ul class="activites-graph">' + activites.map((a) => {
         const lib = D.ACTIVITE_LABEL[a.activite];
         return '<li><span class="lib">' + lib + '</span><div class="paire">' +
@@ -1173,8 +1173,8 @@
     let html =
       '<div class="modale-fond" data-action="fermer-fiche"></div><div class="modale" role="dialog" aria-modal="true" aria-label="Fiche compte">' +
       '<div class="titre-ligne"><h2>' + esc(c.raisonSociale) + '</h2><button class="fermer" data-action="fermer-fiche" aria-label="Fermer">✕</button></div>' +
-      '<p>' + badgeStatut(info) + ' <span class="badge" style="--c:#475569">' + (c.nature === 'client' ? 'Client' : 'Prospect') + ' · ' + D.TYPE_LABEL[c.type] + '</span>' +
-      ' <span class="badge" style="--c:#475569">Potentiel ' + D.POTENTIEL_LABEL[c.potentiel] + '</span></p>' +
+      '<p>' + badgeStatut(info) + ' <span class="badge" style="--c:#3d4f66">' + (c.nature === 'client' ? 'Client' : 'Prospect') + ' · ' + D.TYPE_LABEL[c.type] + '</span>' +
+      ' <span class="badge" style="--c:#3d4f66">Potentiel ' + D.POTENTIEL_LABEL[c.potentiel] + '</span></p>' +
       '<p><b>Activités :</b> ' + esc((c.activites || []).map((a) => D.ACTIVITE_LABEL[a]).join(', ')) + '</p>' +
       '<p><b>À voir :</b> ' + raisonsHtml(info) + '</p>' +
       '<div class="fiche-grille"><div><h3>Contact</h3><p>' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' · ' + esc(c.contact.fonction) + '<br>' +

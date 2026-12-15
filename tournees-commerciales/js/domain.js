@@ -76,7 +76,7 @@ window.TC = window.TC || {};
    * Bleu / orange / sarcelle / gris. Le rouge est réservé à ce qui bloque :
    * un client à risque est « à vérifier » (orange), un prospect chaud est une opportunité.
    */
-  D.STATUT_COULEUR = { client_actif: '#1d4ed8', client_risque: '#b45309', prospect_chaud: '#0f766e', prospect_froid: '#64748b' };
+  D.STATUT_COULEUR = { client_actif: '#004f9f', client_risque: '#f18825', prospect_chaud: '#009fe3', prospect_froid: '#7d8a9c' };
 
   D.DEPARTEMENTS = {
     '01': 'Ain', '02': 'Aisne', '03': 'Allier', '04': 'Alpes-de-Haute-Provence', '05': 'Hautes-Alpes', '06': 'Alpes-Maritimes',

@@ -71,8 +71,8 @@
       verifier(totaux.every((v, i) => i === 0 || v <= totaux[i - 1]), 'tri décroissant');
       verifier($('[data-action=prep-suivant]').disabled, 'Suivant désactivé sans département');
       verifier($$('#carte-prep .pin-dep').length > 5, 'carte des départements');
-      verifier(/--fond:#(dbeafe|93c5fd|3b82f6|1d4ed8|1e3a8a)/.test($('#carte-prep .pin-dep span').getAttribute('style')), 'carte en échelle de bleus');
-      verifier($('.departements li.plus-charge .badge').getAttribute('style').includes('#1d4ed8'), 'badge « Le plus chargé » en bleu');
+      verifier(/--fond:#(e6eef7|9cc8ec|009fe3|004f9f|00305f)/.test($('#carte-prep .pin-dep span').getAttribute('style')), 'carte en échelle de bleus');
+      verifier($('.departements li.plus-charge .badge').getAttribute('style').includes('#004f9f'), 'badge « Le plus chargé » en bleu');
       changer($('[data-action=prep-dep]'), true);
       verifier(!$('[data-action=prep-suivant]').disabled, 'Suivant activé');
       $('[data-action=prep-suivant]').click();
@@ -82,7 +82,7 @@
       verifier($$('.comptes-choix li').length > 0, 'comptes proposés');
       verifier($('.raisons'), 'raisons affichées');
       verifier($('.raisons .raison .icone'), 'chaque raison a une icône');
-      verifier(getComputedStyle($('.raisons')).color === 'rgb(100, 116, 139)', 'raisons en texte secondaire : ' + getComputedStyle($('.raisons')).color);
+      verifier(getComputedStyle($('.raisons')).color === 'rgb(95, 111, 132)', 'raisons en texte secondaire : ' + getComputedStyle($('.raisons')).color);
       verifier(!/pts|score/i.test(texte('.comptes-choix')), 'aucun score affiché');
       const n = $$('.comptes-choix li').length;
       changer($('[data-action=prep-activite]'), 'industrie');

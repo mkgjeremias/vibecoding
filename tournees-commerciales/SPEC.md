@@ -90,6 +90,7 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
 - Points de branchement préservés : DataService (futur Dynamics) et fournisseur d'itinéraire (future API routière).
 - **Aucune géolocalisation** du commercial.
 - Interface en français avec le vocabulaire du terrain.
+- **Charte graphique** : design system Jeremias. Bleu `#004f9f` pour les titres, la barre du haut et les boutons principaux ; bleu clair `#009fe3`, vert clair `#a5c715`, orange `#f18825` et orange clair `#fbba00` pour les graphiques et les statuts ; filet jaune `#ffed00` sous la barre. Texte courant bleu-gris foncé, fond clair, boutons et étiquettes en pastilles arrondies. Police Gotham si elle est installée sur le poste (elle n'est pas copiée dans le projet, car elle est sous licence), sinon la police système. Seul le rouge, hors charte, signale un blocage.
 
 ## Hors périmètre et limites
 
