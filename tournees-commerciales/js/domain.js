@@ -51,6 +51,8 @@ window.TC = window.TC || {};
     rayonProspectionKm: 15,
     // pilotage
     objectifVisitesSemaine: 10,
+    // bilan carbone : kg de CO2 par km (ordre de grandeur ADEME, voiture thermique moyenne)
+    co2KgParKm: 0.2,
     // statuts
     seuilRisqueJours: 120,
     seuilBaisseCAPct: 30,

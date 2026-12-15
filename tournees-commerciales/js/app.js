@@ -1259,8 +1259,47 @@
   }
 
   // ================================================================== PARAMÈTRES (direction)
+  /*
+   * Paramètres de la direction, par section. Chaque section commence par une explication en clair,
+   * avec un exemple calculé à partir des réglages en cours.
+   */
+  const dans = (jours) => U.fmtDate(U.isoDay(U.addDays(A.today, jours)));
   const CHAMPS = [
-    ['Journée type', [
+    ['Fréquence de visite', (p) =>
+      '<p>Chaque client a un <b>potentiel</b> (A fort, B moyen, C faible). La fréquence dit <b>tous les combien de jours</b> il doit être vu. ' +
+      'Passé ce délai, le client est <b>en retard</b> : il remonte en tête de la liste « À voir » du commercial, avec la mention « ⏱ pas vu depuis… ».</p>' +
+      '<p class="exemple">Exemple avec les réglages actuels : un client A vu aujourd’hui redevient à voir le <b>' + dans(p.frequenceAJours + 1) + '</b>, ' +
+      'un client B le <b>' + dans(p.frequenceBJours + 1) + '</b>, un client C le <b>' + dans(p.frequenceCJours + 1) + '</b>.</p>',
+    [
+      ['frequenceAJours', 'Clients A : une visite au moins tous les (jours)', 'number', 1],
+      ['frequenceBJours', 'Clients B : une visite au moins tous les (jours)', 'number', 1],
+      ['frequenceCJours', 'Clients C : une visite au moins tous les (jours)', 'number', 1],
+    ]],
+    ['Statuts des comptes', (p) =>
+      '<p>L’application donne à chaque compte un <b>statut</b>, recalculé chaque jour. Il ne se saisit pas : il sert à repérer les comptes à voir en priorité.</p>' +
+      '<ul class="statuts-expliques">' +
+      '<li>' + badge('client_actif') + ' le cas normal : client vu récemment, chiffre d’affaires stable.</li>' +
+      '<li>' + badge('client_risque') + ' aucune visite depuis plus de <b>' + p.seuilRisqueJours + ' jours</b>, ou CA des 6 derniers mois en baisse de plus de <b>' + p.seuilBaisseCAPct + ' %</b> ' +
+      '(seulement si le CA des 6 mois d’avant atteignait ' + U.fmtEuro(p.seuilCAReferenceBaisse) + ', pour ignorer les petits clients). Il remonte dans « À voir » avec « ↘ ».</li>' +
+      '<li>' + badge('prospect_chaud') + ' prospect avec un rendez-vous obtenu, un devis envoyé, ou un score de qualification du CRM d’au moins <b>' + p.seuilScoreChaud + '/100</b>. Il remonte dans « À voir » avec « ★ ».</li>' +
+      '<li>' + badge('prospect_froid') + ' les autres prospects : visités seulement s’ils sont sur le trajet ou en prospection.</li>' +
+      '<li><span class="badge important">★ Important</span> coché sur la fiche, ou CA 12 mois d’au moins <b>' + U.fmtEuro(p.seuilCAImportant) + '</b> : passe avant les autres à urgence égale.</li></ul>',
+    [
+      ['seuilRisqueJours', 'Client à risque : aucune visite depuis plus de (jours)', 'number', 1],
+      ['seuilBaisseCAPct', '… ou baisse du CA sur 6 mois de plus de (%)', 'number', 1],
+      ['seuilCAReferenceBaisse', '… si le CA des 6 mois précédents atteint (€)', 'number', 100],
+      ['seuilScoreChaud', 'Prospect chaud : score à partir de (/100)', 'number', 1],
+      ['seuilCAImportant', 'Compte important : CA 12 mois à partir de (€)', 'number', 1000],
+    ]],
+    ['Objectif et bilan carbone', (p) =>
+      '<p>L’objectif de visites sert de ligne de référence dans le Pilotage. Le facteur d’émission convertit les km des tournées en CO₂ : ' +
+      'par défaut 0,2 kg par km, ordre de grandeur ADEME pour une voiture thermique moyenne.</p>' +
+      '<p class="exemple">Exemple : une tournée de 300 km émet environ <b>' + U.fmtNombre(Math.round(300 * p.co2KgParKm)) + ' kg de CO₂</b>.</p>',
+    [
+      ['objectifVisitesSemaine', 'Objectif de visites par semaine et par commercial', 'number', 1],
+      ['co2KgParKm', 'Émissions par km parcouru (kg de CO₂)', 'number', 0.01],
+    ]],
+    ['Journée type', () => '<p>Sert à calculer les heures de rendez-vous à proposer et l’heure de retour.</p>', [
       ['heureDepart', 'Heure de départ', 'time'],
       ['dureeRdvMin', 'Durée de visite par défaut (min)', 'number', 5],
       ['pauseActive', 'Pause déjeuner', 'checkbox'],
@@ -1269,19 +1308,15 @@
       ['heureLimiteRetour', 'Heure limite de retour (alerte)', 'time'],
       ['tempsLibreMin', 'Temps libre réservé par jour (min)', 'number', 5],
     ]],
-    ['Fréquence de visite', [
-      ['frequenceAJours', 'Clients A : au moins une visite tous les (jours)', 'number', 1],
-      ['frequenceBJours', 'Clients B : au moins une visite tous les (jours)', 'number', 1],
-      ['frequenceCJours', 'Clients C : au moins une visite tous les (jours)', 'number', 1],
-      ['objectifVisitesSemaine', 'Objectif de visites par semaine et par commercial', 'number', 1],
-    ]],
-    ['Limites des tournées', [
+    ['Limites des tournées', (p) =>
+      '<p>Une tournée n’est « prête » que si chaque jour compte au moins ' + p.minVisitesParJour + ' visites et si la route reste raisonnable : ' +
+      'km de la tournée divisés par le nombre de visites, vert jusqu’à ' + p.kmParVisiteAttention + ' km, orange jusqu’à ' + p.kmParVisiteMax + ' km, bloquant au-delà.</p>', [
       ['minVisitesParJour', 'Visites minimum par jour de tournée', 'number', 1],
       ['kmParVisiteAttention', 'Km par visite : orange au-delà de', 'number', 1],
       ['kmParVisiteMax', 'Km par visite : bloquant au-delà de', 'number', 1],
       ['rayonTrajetKm', 'Comptes « sur le trajet » : à moins de (km)', 'number', 1],
     ]],
-    ['Trajets', [
+    ['Trajets', () => '<p>Les distances sont estimées à vol d’oiseau, corrigées par le coefficient routier, puis majorées de la marge.</p>', [
       ['margeTrajetPct', 'Marge sur les temps de trajet (%)', 'number', 1],
       ['coefRoutier', 'Coefficient routier (× vol d’oiseau)', 'number', 0.05],
       ['vitesseMoyenneKmh', 'Vitesse moyenne (km/h)', 'number', 1],
@@ -1289,23 +1324,21 @@
       ['dureeProspectionMin', 'Durée du créneau prospection (min)', 'number', 5],
       ['rayonProspectionKm', 'Rayon de recherche des prospects (km)', 'number', 1],
     ]],
-    ['CRM', [
+    ['CRM', (p) =>
+      '<p>Adresse de Dynamics 365. Elle active les boutons « Fiche CRM », « Créer le RDV dans le CRM » et « Mail au client ». ' +
+      (D.liensCrm({ base: p.urlCrm, compte: { id: 'x', raisonSociale: '' } }) ? 'Boutons actifs.' : '<b>Vide pour l’instant : les boutons sont grisés.</b>') + '</p>', [
       ['urlCrm', 'Adresse du CRM (Dynamics 365)', 'url'],
     ]],
-    ['Statuts des comptes', [
-      ['seuilRisqueJours', 'Client à risque : aucune visite depuis plus de (jours)', 'number', 1],
-      ['seuilBaisseCAPct', '… ou baisse du CA sur 6 mois de plus de (%)', 'number', 1],
-      ['seuilCAReferenceBaisse', '… si le CA des 6 mois précédents atteint (€)', 'number', 100],
-      ['seuilScoreChaud', 'Prospect chaud : score à partir de (/100)', 'number', 1],
-      ['seuilCAImportant', 'Compte important : CA 12 mois à partir de (€)', 'number', 1000],
-    ]],
   ];
+  function badge(statut) {
+    return '<span class="badge" style="--c:' + D.STATUT_COULEUR[statut] + '">' + D.STATUT_LABEL[statut] + '</span>';
+  }
   function vueParametres() {
     const p = P();
     return (
       '<div class="parametres">' +
-      CHAMPS.map(([titre, champs]) =>
-        '<section class="panneau"><h2>' + titre + '</h2>' + champs.map(([cle, lib, type, pas]) =>
+      CHAMPS.map(([titre, explication, champs]) =>
+        '<section class="panneau"><h2>' + titre + '</h2><div class="explication">' + explication(p) + '</div>' + champs.map(([cle, lib, type, pas]) =>
           type === 'checkbox'
             ? '<label class="case"><input type="checkbox" id="param-' + cle + '" data-param="' + cle + '"' + (p[cle] ? ' checked' : '') + '> ' + lib + '</label>'
             : '<label class="param">' + lib + ' <input type="' + type + '" id="param-' + cle + '" data-param="' + cle + '" value="' + esc(p[cle]) + '"' + (pas ? ' step="' + pas + '" min="0"' : '') + (type === 'url' ? ' placeholder="https://nom-instance.crm4.dynamics.com"' : '') + '></label>').join('') +
@@ -1327,6 +1360,7 @@
     A.data.parametres = p;
     TC.dataService.saveParametres(p);
     indexer();
+    render(); // les explications et exemples suivent les nouveaux réglages
     toast('Paramètre enregistré');
   }
 

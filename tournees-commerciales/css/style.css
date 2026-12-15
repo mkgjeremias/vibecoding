@@ -420,3 +420,10 @@ a.bouton-crm:hover { background: var(--accent-clair); }
 button.bouton-crm:disabled { border-color: var(--bord-fort); color: var(--discret); opacity: 0.7; }
 .param input[type=url] { width: 280px; }
 .dictee { margin: -2px 0 0; font-size: 13px; color: var(--secondaire); background: var(--accent-clair); border-radius: 8px; padding: 6px 10px; }
+
+/* ---------- paramètres expliqués */
+.explication { font-size: 13.5px; color: var(--secondaire); margin: 0 0 10px; }
+.explication p { margin: 4px 0 8px; }
+.explication .exemple { background: var(--accent-clair); border-radius: 8px; padding: 6px 10px; }
+.statuts-expliques { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.statuts-expliques .badge { margin-right: 4px; }

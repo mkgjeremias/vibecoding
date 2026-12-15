@@ -252,11 +252,16 @@
       verifier($$('.commerciaux-graph li').length === 1, 'filtre secteur');
       changer($('[data-action=pil-activite]'), 'industrie');
     });
-    etape('Paramètres : fréquence de visite modifiable', () => {
+    etape('Paramètres : expliqués en clair, fréquence de visite modifiable', () => {
       aller('parametres');
+      verifier(texte('.parametres').includes('redevient à voir le'), 'exemple de fréquence en clair');
+      verifier($$('.statuts-expliques li').length === 5, 'chaque statut expliqué');
+      verifier(texte('.parametres').includes('kg de CO₂'), 'facteur d’émission CO₂ expliqué');
+      const avant = texte('.exemple');
       changer($('[data-param=frequenceAJours]'), '28');
       verifier(TC.app.etat.data.parametres.frequenceAJours === 28, 'fréquence enregistrée');
       verifier(TC.dataService.load().parametres.frequenceAJours === 28, 'relue après rechargement');
+      verifier(texte('.exemple') !== avant, 'l’exemple suit le nouveau réglage');
     });
 
     try {

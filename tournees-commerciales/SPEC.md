@@ -79,6 +79,7 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
   - client à risque : aucune visite depuis 120 jours, ou CA des 6 derniers mois en baisse de plus de 30 % quand la référence atteint 3 000 € ;
   - prospect chaud : score ≥ 60, ou rendez-vous obtenu, ou devis envoyé ;
   - compte important : coché, ou CA 12 mois ≥ 40 000 €.
+- **Paramètres** (direction) : chaque section commence par une explication en clair. La fréquence de visite et les statuts des comptes sont illustrés par un exemple calculé avec les réglages en cours (date à laquelle un client redevient à voir, statut par statut).
 - **Priorité** : elle est calculée en interne pour trier les comptes et n'est jamais affichée.
 - **Calcul des tournées** : vol d'oiseau × 1,3 à 60 km/h, plus proche voisin puis 2-opt. Départ 8h00, visite de 60 min, pause 12h00–13h00, alerte de retour après 18h30, trajets majorés de 15 %, 1 h de temps libre par jour.
 - **Plusieurs jours** : proposé si une visite est à plus de 2 h de route ou si la journée finit trop tard, et seulement si chaque jour compte au moins 3 visites. Le commercial accepte ou refuse. La nuit se passe dans la commune de la dernière visite.
