@@ -128,3 +128,34 @@ https://euqzccocikmishkhlmyh.supabase.co / sb_publishable_[clé publique fournie
 ## 2026-12-15
 
 je l'ai fais et tu peux commité sur Github avec la clé publique
+
+
+## 2026-12-15
+
+donne moi le lien sur lequel cliquer
+
+
+## 2026-12-15
+
+ça ne fonctionne pas
+
+
+## 2026-12-15
+
+voici le résultat de la requete, est-ce que c'est bon pour toi : [liste des règles RLS de la base]
+
+
+## 2026-12-15
+
+c'est tout bon
+
+
+## 2026-12-15
+
+ça fonctionne
+
+
+## 2026-12-15
+
+je ne comprends pas ton dernier point au sujet de claude.ai
+et tu peux comiter
