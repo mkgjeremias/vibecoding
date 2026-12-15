@@ -39,14 +39,18 @@ FC est un découpage provisoire et très étendu. Il sert de démonstration des 
 
 ## Parcours commercial
 
+**Tournée suggérée** (en tête de « Préparer ») : le commercial répond à trois questions sur ses objectifs du moment (priorité : un peu de tout, clients à risque, devis en attente, prospection, visites en retard ; activité ; département ou « là où il y a le plus à faire » ; date). L'application propose une tournée déjà ordonnée qui respecte les limites, avec les comptes de la priorité en tête et la raison principale de chaque visite. « Utiliser cette tournée » ouvre directement l'étape 3 (découpage en plusieurs jours déjà accepté s'il était annoncé) ; « Ajuster les comptes » ouvre l'étape 2 avec la sélection. Les réponses sont mémorisées sur l'appareil.
+
 **Préparer**, en 3 étapes avec Suivant et Retour :
 1. **Où aller ?** Les départements du secteur, avec le nombre de comptes à voir (en retard, à risque, devis en attente, prospects chauds) et une carte. Le commercial choisit les départements et la date.
-2. **Qui voir ?** Les comptes triés par priorité, filtrables par activité et par type. Chaque compte affiche sa raison en clair, sans score. Une présélection automatique remplit le temps disponible. Un compteur suit en direct les visites, les km et les jours.
-3. **Caler les rendez-vous.** Itinéraire par jour, heure à proposer, téléphone et bouton « Rendez-vous confirmé ». Glisser-déposer possible, créneau prospection en option. La tournée est « prête » quand tous les rendez-vous sont confirmés.
+2. **Qui voir ?** Les comptes triés par priorité, filtrables par activité et par type. Chaque ligne montre, dans cet ordre : le nom et le statut (avec la distance estimée au trajet ou au domicile), les raisons en clair sans score, puis la commune, le type et les activités en petit. Une présélection automatique remplit le temps disponible. Un compteur suit en direct les visites, les km et les jours.
+3. **Caler les rendez-vous.** Itinéraire par jour, heure à proposer, téléphone et bouton « Rendez-vous confirmé ». Boutons « Créer le RDV dans le CRM » (rendez-vous prérempli : objet, lieu, heure, compte) et « Mail au client (CRM) ». Glisser-déposer possible, créneau prospection en option. La tournée est « prête » quand tous les rendez-vous sont confirmés.
 
 **Alertes** : rouge seulement pour ce qui bloque, en un seul encart. Orange pour ce qui est à vérifier, regroupé dans un encart repliable « N points à vérifier ». Gris pour l'information. Les trajets par la mer ou à travers un estuaire sont signalés par une icône sur l'étape concernée, avec le détail au survol. Un rendez-vous décalé est signalé par un court texte orange sous l'étape. Les cartes utilisent une échelle de bleus.
 
-**Ma tournée** (mobile) : les visites jour par jour, puis un compte-rendu rapide (résultat, prochaine action, date de relance, note).
+**Ma tournée** (mobile) : les visites jour par jour, avec un bouton « Fiche CRM », puis un compte-rendu rapide (résultat, prochaine action, date de relance, note). La note se dicte avec le micro du clavier du téléphone (une aide le rappelle sous le champ) : pas de reconnaissance vocale dans l'application, qui enverrait le son à un service externe.
+
+**Liens vers le CRM** (Dynamics 365) : simples liens qui ouvrent le CRM dans un nouvel onglet (fiche du compte, nouveau rendez-vous prérempli, nouveau mail lié au compte), aussi depuis la fiche compte. L'adresse du CRM se règle dans Paramètres ; tant qu'elle est vide, les boutons sont grisés. Aucune donnée n'est échangée avec le CRM.
 
 ## Pilotage direction
 
@@ -94,6 +98,7 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
 
 ## Hors périmètre et limites
 
-- Hors périmètre : mode hors ligne complet, connexion au CRM, authentification.
+- Hors périmètre : mode hors ligne complet, échange de données avec le CRM (seuls des liens directs existent), authentification.
+- Les identifiants CRM des comptes de démonstration sont fictifs : les liens n'ouvrent une vraie fiche qu'avec les données réelles.
 - Le vol d'oiseau sous-estime les trajets en relief, autour des estuaires (seules la Gironde et la Loire sont signalées) et vers la Corse (ferry signalé, mais non compté).
 - Les comptes sont positionnés au centre de leur commune.

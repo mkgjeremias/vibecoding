@@ -409,6 +409,51 @@
   });
 
   // ---------------------------------------------------------------- pilotage
+  describe('Objectifs du moment et tournée suggérée', () => {
+    const today = new Date(2026, 10, 16);
+    const mk = (id, dep, aVoir, jours, nature) => ({ compte: { id, raisonSociale: id, departement: dep, nature: nature || 'client', potentiel: 'C' }, derniereVisite: U.isoDay(U.addDays(today, -jours)), devisEnCours: [], statut: 'client_actif', aVoir });
+    const a = mk('a', '23', { est: true, retard: true }, 200);
+    const b = mk('b', '23', { est: true, devis: true }, 10);
+    const c = mk('c', '87', { est: true, devis: true }, 20);
+    const d = mk('d', '87', { est: true, chaud: true }, 30, 'prospect');
+    const e = mk('e', '87', { est: false }, 5);
+    it('les comptes de l’objectif passent en tête, puis les autres comptes à voir ; jamais ceux à jour', () => {
+      expect(D.trierSelonObjectif([a, b, e], 'devis', today).map((x) => x.compte.id)).toEqual(['b', 'a']);
+      expect(D.trierSelonObjectif([a, b, e], 'equilibre', today).map((x) => x.compte.id)).toEqual(['a', 'b']);
+    });
+    it('prospecter : prospects chauds et prospects à voir', () => {
+      expect(D.correspondObjectif(d, 'prospects')).toBeTruthy();
+      expect(D.correspondObjectif(b, 'prospects')).toBeFalsy();
+    });
+    it('département choisi : celui qui compte le plus de comptes pour l’objectif', () => {
+      expect(D.departementPourObjectif([a, b, c, d, e], ['23', '87'], 'devis')).toBe('23');
+      expect(D.departementPourObjectif([a, b, c, d, e], ['23', '87'], 'prospects')).toBe('87');
+      expect(D.departementPourObjectif([a, b, c, d, e], ['23', '87'], 'retard')).toBe('23');
+    });
+  });
+
+  describe('Liens vers le CRM', () => {
+    const c = { id: 'c1', crmId: '0f8fad5b-d9cb-469f-a165-70867728950e', raisonSociale: 'Chauffage Dupont', adresse: '2 rue Haute', codePostal: '87000', commune: 'Limoges' };
+    it('sans adresse du CRM : pas de lien', () => {
+      expect(D.liensCrm({ base: '', compte: c })).toBe(null);
+      expect(D.liensCrm({ base: 'pas une adresse', compte: c })).toBe(null);
+    });
+    it('fiche du compte par son identifiant CRM', () => {
+      const l = D.liensCrm({ base: 'https://exemple.crm4.dynamics.com/', compte: c });
+      expect(l.fiche).toBe('https://exemple.crm4.dynamics.com/main.aspx?pagetype=entityrecord&etn=account&id=0f8fad5b-d9cb-469f-a165-70867728950e');
+    });
+    it('rendez-vous prérempli : objet, lieu, heure de début et de fin, compte concerné', () => {
+      const l = D.liensCrm({ base: 'https://exemple.crm4.dynamics.com', compte: c, debut: '2026-11-17T09:30', dureeMin: 60 });
+      expect(l.rendezVous).toContain('etn=appointment');
+      const extra = decodeURIComponent(l.rendezVous.split('extraqs=')[1]);
+      expect(extra).toContain('subject=Visite Chauffage Dupont');
+      expect(extra).toContain('scheduledstart=2026-11-17T09:30');
+      expect(extra).toContain('scheduledend=2026-11-17T10:30');
+      expect(extra).toContain('regardingobjectid=0f8fad5b-d9cb-469f-a165-70867728950e');
+      expect(l.mail).toContain('etn=email');
+    });
+  });
+
   describe('Indicateurs du pilotage', () => {
     const today = new Date(2026, 10, 17);
     const jour = (n, h) => U.isoDay(U.addDays(today, -n)) + 'T' + (h || '10:00') + ':00';

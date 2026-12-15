@@ -57,6 +57,8 @@ window.TC = window.TC || {};
     seuilCAReferenceBaisse: 3000,
     seuilScoreChaud: 60,
     seuilCAImportant: 40000,
+    // CRM (Dynamics 365) : adresse de l'instance, ex. https://nom-instance.crm4.dynamics.com ; vide = pas de lien
+    urlCrm: '',
   };
 
   D.TYPE_LABEL = { installateur: 'Installateur', fumiste: 'Fumiste', bureau_etudes: "Bureau d'études", distributeur: 'Distributeur' };
@@ -233,6 +235,70 @@ window.TC = window.TC || {};
   /** Clé de tri : les comptes à voir d'abord, puis la priorité. */
   D.priorite = (info, today) => (info.aVoir && info.aVoir.est ? 1000 : 0) + D.prioriser(info, today).score;
   D.trierParPriorite = (infos, today) => infos.slice().sort((a, b) => D.priorite(b, today) - D.priorite(a, today) || a.compte.raisonSociale.localeCompare(b.compte.raisonSociale));
+
+  /*
+   * Objectifs du moment, choisis par le commercial pour obtenir une tournée suggérée.
+   * Chaque objectif fait passer en tête les comptes à voir pour cette raison ; les autres comptes à voir suivent.
+   */
+  D.OBJECTIFS = ['equilibre', 'risque', 'devis', 'prospects', 'retard'];
+  D.OBJECTIF_LABEL = {
+    equilibre: 'Un peu de tout, au plus urgent',
+    risque: 'Reprendre contact avec les clients à risque',
+    devis: 'Transformer les devis en attente',
+    prospects: 'Prospecter : prospects chauds en priorité',
+    retard: 'Rattraper les visites en retard',
+  };
+  /** Le compte correspond-il à l'objectif ? (toujours vrai pour « un peu de tout ») */
+  D.correspondObjectif = function (info, objectif) {
+    const a = info.aVoir || {};
+    if (objectif === 'risque') return !!a.risque;
+    if (objectif === 'devis') return !!a.devis;
+    if (objectif === 'prospects') return !!a.chaud || (info.compte.nature === 'prospect' && !!a.est);
+    if (objectif === 'retard') return !!a.retard;
+    return true;
+  };
+  /** Comptes à voir triés pour un objectif : ceux qui y répondent d'abord, puis les autres, chacun par priorité. */
+  D.trierSelonObjectif = function (infos, objectif, today) {
+    const tri = D.trierParPriorite(infos.filter((i) => i.aVoir && i.aVoir.est), today);
+    return [...tri.filter((i) => D.correspondObjectif(i, objectif)), ...tri.filter((i) => !D.correspondObjectif(i, objectif))];
+  };
+  /** Département du secteur où l'objectif a le plus de comptes (à égalité : le plus de comptes à voir). */
+  D.departementPourObjectif = function (infos, departements, objectif) {
+    const score = (d) => {
+      const l = infos.filter((i) => i.compte.departement === d && i.aVoir && i.aVoir.est);
+      return [l.filter((i) => D.correspondObjectif(i, objectif)).length, l.length];
+    };
+    return departements
+      .map((d) => ({ d, s: score(d) }))
+      .sort((a, b) => b.s[0] - a.s[0] || b.s[1] - a.s[1] || a.d.localeCompare(b.d))[0].d;
+  };
+
+  /*
+   * Liens directs vers le CRM (Dynamics 365) : simples adresses, aucun échange de données.
+   * L'adresse du CRM est un paramètre ; vide, il n'y a pas de lien (boutons grisés).
+   * Le compte est retrouvé par son identifiant CRM (crmId), à défaut par son identifiant dans l'application.
+   * @param a { base, compte, debut ('AAAA-MM-JJTHH:MM'), dureeMin }
+   * @returns { fiche, rendezVous, mail } ou null
+   */
+  D.liensCrm = function (a) {
+    const base = String(a.base || '').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/\S+$/i.test(base)) return null;
+    const c = a.compte;
+    const id = c.crmId || c.id;
+    const enregistrement = (etn, extra) => base + '/main.aspx?pagetype=entityrecord&etn=' + etn + (extra ? '&extraqs=' + encodeURIComponent(extra) : '');
+    const concerne = 'regardingobjectid=' + id + '&regardingobjectidname=' + c.raisonSociale + '&regardingobjectidtype=account';
+    let rdv = 'subject=Visite ' + c.raisonSociale + '&location=' + [c.adresse, c.codePostal, c.commune].filter(Boolean).join(' ') + '&' + concerne;
+    if (a.debut) {
+      const fin = new Date(new Date(a.debut).getTime() + (a.dureeMin || 60) * 60000);
+      const f = (n) => String(n).padStart(2, '0');
+      rdv += '&scheduledstart=' + a.debut + '&scheduledend=' + fin.getFullYear() + '-' + f(fin.getMonth() + 1) + '-' + f(fin.getDate()) + 'T' + f(fin.getHours()) + ':' + f(fin.getMinutes());
+    }
+    return {
+      fiche: base + '/main.aspx?pagetype=entityrecord&etn=account&id=' + encodeURIComponent(id),
+      rendezVous: enregistrement('appointment', rdv),
+      mail: enregistrement('email', 'subject=Notre rendez-vous – ' + c.raisonSociale + '&' + concerne),
+    };
+  };
 
   /** Comptes à voir par département pour une liste de comptes. */
   D.chargeParDepartement = function (infos) {

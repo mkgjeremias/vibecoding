@@ -383,3 +383,40 @@ button.grand { padding: 12px 20px; font-size: 16px; }
 .panneau > h2:first-child, .titre-ligne > h2 { position: relative; }
 .tuile span { text-transform: none; }
 .tuile .etiquette { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--discret); font-weight: 500; }
+
+/* ---------- tournée suggérée */
+.suggestion { border-top: 4px solid var(--bleu); }
+.questions { display: flex; flex-direction: column; gap: 12px; margin: 12px 0; }
+.questions fieldset { border: 0; padding: 0; margin: 0; }
+.questions legend, .questions-ligne label { font-weight: 500; color: var(--bleu); }
+.questions legend { margin-bottom: 6px; }
+.choix-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bord-fort); border-radius: 999px; padding: 6px 14px; cursor: pointer; background: #fff; font-size: 14px; }
+.choix input { margin: 0; accent-color: var(--bleu); }
+.choix.actif { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.questions-ligne { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.questions-ligne label { display: flex; align-items: center; gap: 8px; }
+.questions-ligne select, .questions-ligne input { color: var(--texte); font-weight: 400; }
+.proposition-tournee { background: var(--clair); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 12px 14px; }
+.proposition-tournee h3 { margin: 0 0 4px; }
+.proposition-tournee .resume { margin: 4px 0 8px; }
+.proposition-tournee .jauge-km { max-width: 520px; }
+.suggestion-liste { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.suggestion-liste li { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 8px 10px; }
+.suggestion-liste .num { flex: none; }
+.raison-principale { font-size: 13.5px; color: var(--secondaire); }
+
+/* ---------- liste « Qui voir ? » */
+.compte-corps { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.compte-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.compte-titre { font-weight: 600; font-size: 15px; }
+.compte-ligne .distance { margin-left: auto; font-size: 12.5px; color: var(--discret); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comptes-choix .meta { font-size: 12.5px; }
+
+/* ---------- CRM et dictée */
+.crm-liens { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.bouton-crm { display: inline-block; font-size: 12.5px; padding: 3px 10px; border: 1px solid var(--bleuclair); border-radius: 999px; color: var(--bleu); background: #fff; text-decoration: none; }
+a.bouton-crm:hover { background: var(--accent-clair); }
+button.bouton-crm:disabled { border-color: var(--bord-fort); color: var(--discret); opacity: 0.7; }
+.param input[type=url] { width: 280px; }
+.dictee { margin: -2px 0 0; font-size: 13px; color: var(--secondaire); background: var(--accent-clair); border-radius: 8px; padding: 6px 10px; }

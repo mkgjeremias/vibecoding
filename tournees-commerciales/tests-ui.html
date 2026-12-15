@@ -194,6 +194,31 @@
       $('[data-action=cr-puce-relance]').click();
       $('form.cr').requestSubmit();
       verifier($('.cr-ok'), 'compte-rendu enregistré');
+      $('[data-action=cr-ouvrir]').click();
+      verifier(texte('.dictee').includes('micro du clavier'), 'aide à la dictée par le clavier du téléphone');
+      verifier($('#cr-note').rows >= 5, 'note assez grande pour dicter');
+      verifier($('.visite button.bouton-crm[data-crm=fiche]').disabled, 'bouton Fiche CRM grisé sans adresse du CRM');
+      $('[data-action=cr-fermer]').click();
+    });
+    etape('Tournée suggérée : priorité du moment, puis tournée prête à caler', () => {
+      aller('preparer');
+      verifier($('.suggestion'), 'panneau tournée suggérée');
+      verifier($$('[data-action=obj-objectif]').length === 5, 'cinq priorités proposées');
+      changer($('[data-action=obj-objectif][value=devis]'), 'devis');
+      verifier($('.choix.actif input').value === 'devis', 'priorité retenue');
+      const n = $$('.suggestion-liste li').length;
+      verifier(n >= 3, 'au moins 3 visites suggérées : ' + n);
+      verifier(texte('.proposition-tournee').includes('pour votre priorité'), 'nombre de comptes pour la priorité');
+      verifier(!$('.proposition-tournee .a-verifier-ligne') && !$('.proposition-tournee .jauge-km.niveau-bloquant'), 'la tournée suggérée respecte les limites');
+      verifier($('.suggestion-liste .raison-principale .icone'), 'raison principale en clair');
+      $('[data-action=obj-utiliser]').click();
+      verifier(texte('.etapes-parcours .en-cours').includes('Caler'), 'ouvre directement l’étape 3');
+      verifier($$('.etape').length === n, 'mêmes comptes que la suggestion');
+      verifier(!$('.bandeau.proposition') && !$('.bloquant'), 'pas de découpage à reproposer, rien de bloquant');
+      verifier($$('.etape button.bouton-crm[data-crm=rendezVous]').length === n, 'bouton « Créer le RDV dans le CRM » par visite');
+      $('[data-action=supprimer-tournee]').click();
+      $('[data-action=supprimer-tournee]').click();
+      changer($('[data-action=obj-objectif][value=equilibre]'), 'equilibre');
     });
     etape('Direction : Pilotage (synthèse, tableau, activités, carte, filtres)', () => {
       changer($('#profil'), 'manager');

@@ -223,6 +223,22 @@
     if (k.tousConfirmes) return '<span class="badge" style="--c:#b85c00">À compléter</span>';
     return '<span class="badge" style="--c:#5f6f84">' + k.confirmes + '/' + k.plan.nbVisites + ' RDV confirmés</span>';
   }
+  /**
+   * Boutons vers le CRM (liens directs, ouverts dans un nouvel onglet). Sans adresse du CRM dans les paramètres,
+   * les boutons restent visibles mais grisés, avec l'explication au survol.
+   * @param quoi liste parmi 'fiche', 'rendezVous', 'mail'
+   */
+  const LIBELLE_CRM = { fiche: 'Fiche CRM', rendezVous: 'Créer le RDV dans le CRM', mail: 'Mail au client (CRM)' };
+  function crmBoutons(c, quoi, o) {
+    const l = D.liensCrm(Object.assign({ base: P().urlCrm, compte: c }, o || {}));
+    return (
+      '<span class="crm-liens">' +
+      quoi.map((q) => l
+        ? '<a class="bouton-crm" data-crm="' + q + '" href="' + esc(l[q]) + '" target="_blank" rel="noopener">' + LIBELLE_CRM[q] + ' ↗</a>'
+        : '<button class="bouton-crm" data-crm="' + q + '" disabled title="Adresse du CRM à renseigner dans Paramètres (direction commerciale)">' + LIBELLE_CRM[q] + '</button>').join('') +
+      '</span>'
+    );
+  }
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -353,13 +369,147 @@
       );
     }).join('');
     return (
-      '<section class="panneau accueil"><h2>Préparer une tournée</h2>' +
-      '<p>Vous avez <b>' + U.nb(aVoir, 'compte') + ' à voir</b> dans votre secteur : en retard sur leur fréquence de visite, à risque, avec un devis en attente ou prospects chauds.</p>' +
+      suggestionHtml(aVoir) +
+      '<section class="panneau accueil"><h2>Ou préparer une tournée vous-même</h2>' +
       '<p class="aide">Trois étapes : choisir où aller, choisir qui voir, puis caler les rendez-vous aux heures proposées.</p>' +
-      '<button class="primaire grand" data-action="prep-nouvelle">Préparer une nouvelle tournée</button></section>' +
+      '<button class="grand" data-action="prep-nouvelle">Préparer une nouvelle tournée</button></section>' +
       '<section class="panneau"><h2>Mes tournées préparées</h2>' +
       (items ? '<ul class="liste-tournees">' + items + '</ul>' : '<p class="aide">Aucune tournée à venir.</p>') + '</section>'
     );
+  }
+
+  // ---------- tournée suggérée selon les objectifs du moment
+  const CLE_OBJECTIF = 'tournees-commerciales.objectif';
+  function objectif() {
+    if (!A.objectif) {
+      let o = null;
+      try {
+        o = JSON.parse(localStorage.getItem(CLE_OBJECTIF));
+      } catch (e) {
+        /* rien */
+      }
+      A.objectif = Object.assign({ objectif: 'equilibre', activite: 'toutes', departement: 'auto', date: null }, o || {});
+    }
+    const sec = secteur(commercial(A.profil.commercialId).secteurId);
+    if (A.objectif.departement !== 'auto' && !sec.departements.includes(A.objectif.departement)) A.objectif.departement = 'auto';
+    if (!A.objectif.date || A.objectif.date < U.isoDay(A.today)) A.objectif.date = U.isoDay(U.prochainJourTournee(A.today, false));
+    return A.objectif;
+  }
+  function changerObjectif(cle, v) {
+    const o = objectif();
+    o[cle] = v;
+    try {
+      localStorage.setItem(CLE_OBJECTIF, JSON.stringify({ objectif: o.objectif, activite: o.activite, departement: o.departement }));
+    } catch (e) {
+      /* rien */
+    }
+    A.vue.suggestion = null;
+    render();
+  }
+  /**
+   * Tournée suggérée : comptes à voir d'un département, ceux de l'objectif en tête.
+   * « Là où il y a le plus à faire » : chaque département est essayé ; on garde la tournée qui respecte
+   * les limites (visites par jour, km par visite) avec le plus de comptes pour l'objectif, puis le moins de km par visite.
+   * Résultat mis en cache tant que les données et les réponses ne changent pas.
+   */
+  function suggestion() {
+    const o = objectif();
+    const cle = JSON.stringify([A.profil.commercialId, o.objectif, o.activite, o.departement, JSON.stringify(P())]);
+    if (A.cacheSuggestion && A.cacheSuggestion.cle === cle && A.cacheSuggestion.der === A.der) return A.cacheSuggestion.s;
+    const com = commercial(A.profil.commercialId);
+    const sec = secteur(com.secteurId);
+    const infos = mesInfos().filter((i) => {
+      const c = i.compte;
+      if (c.etape === 'perdu' || c.etape === 'gagne') return false;
+      return o.activite === 'toutes' || (c.activites || []).includes(o.activite);
+    });
+    const essai = (dep) => {
+      const cands = D.trierSelonObjectif(infos.filter((i) => i.compte.departement === dep), o.objectif, A.today);
+      const est = estimer(com, selectionAuto(com, cands, []));
+      return { dep, est, ids: est.ordre, pourObjectif: est.ordre.filter((id) => D.correspondObjectif(A.der.infos.get(id), o.objectif)).length };
+    };
+    let s;
+    if (o.departement !== 'auto') s = essai(o.departement);
+    else {
+      const essais = sec.departements.map(essai).filter((x) => x.ids.length);
+      const valides = essais.filter((x) => !x.est.limites.bloquant)
+        .sort((a, b) => b.pourObjectif - a.pourObjectif || a.est.limites.kmParVisite - b.est.limites.kmParVisite);
+      s = valides[0] || essai(D.departementPourObjectif(infos, sec.departements, o.objectif));
+    }
+    A.cacheSuggestion = { cle, der: A.der, s };
+    return s;
+  }
+  function suggestionHtml(aVoir) {
+    const o = objectif();
+    const com = commercial(A.profil.commercialId);
+    const sec = secteur(com.secteurId);
+    const s = suggestion();
+    A.vue.suggestion = s;
+    const lim = s.est.limites;
+    const liste = s.ids.map((id, n) => {
+      const info = A.der.infos.get(id);
+      const c = info.compte;
+      return (
+        '<li><span class="num">' + (n + 1) + '</span><div class="compte-corps">' +
+        '<div class="compte-titre"><button class="lien titre" data-action="fiche" data-id="' + c.id + '">' + esc(c.raisonSociale) + '</button> ' + badgeStatut(info) + '</div>' +
+        '<div class="raison-principale">' + raisonPrincipale(info) + '</div>' +
+        '<div class="meta">' + esc(c.commune) + ' · ' + D.TYPE_LABEL[c.type] + '</div></div></li>'
+      );
+    }).join('');
+    const choix = (nom, val, lib) =>
+      '<label class="choix' + (o[nom] === val ? ' actif' : '') + '"><input type="radio" name="obj-' + nom + '" data-action="obj-' + nom + '" value="' + val + '"' + (o[nom] === val ? ' checked' : '') + '>' + esc(lib) + '</label>';
+    return (
+      '<section class="panneau suggestion"><h2>Votre tournée suggérée</h2>' +
+      '<p>Vous avez <b>' + U.nb(aVoir, 'compte') + ' à voir</b> dans votre secteur. Dites quelle est votre priorité du moment : une tournée prête à caler vous est proposée, que vous pouvez ensuite ajuster.</p>' +
+      '<div class="questions">' +
+      '<fieldset><legend>1. Votre priorité du moment ?</legend><div class="choix-liste">' + D.OBJECTIFS.map((x) => choix('objectif', x, D.OBJECTIF_LABEL[x])).join('') + '</div></fieldset>' +
+      '<div class="questions-ligne">' +
+      '<label>2. Quelle activité ? <select data-action="obj-activite"><option value="toutes">Toutes</option>' +
+      D.ACTIVITES.map((a) => '<option value="' + a + '"' + (o.activite === a ? ' selected' : '') + '>' + D.ACTIVITE_LABEL[a] + '</option>').join('') + '</select></label>' +
+      '<label>3. Où ? <select data-action="obj-departement"><option value="auto">Là où il y a le plus à faire</option>' +
+      sec.departements.map((d) => '<option value="' + d + '"' + (o.departement === d ? ' selected' : '') + '>' + esc(nomDep(d)) + '</option>').join('') + '</select></label>' +
+      '<label>Quand ? <input type="date" data-action="obj-date" value="' + o.date + '"></label></div></div>' +
+      (s.ids.length
+        ? '<div class="proposition-tournee"><h3>' + esc(libelleJour(o.date)) + ' · ' + esc(nomDep(s.dep)) + '</h3>' +
+          '<p class="resume"><span><b>' + U.nb(s.ids.length, 'visite') + '</b></span><span><b>' + U.fmtKm(s.est.km) + '</b> estimés</span><span><b>' + U.nb(s.est.jours, 'jour') + '</b></span>' +
+          '<span>' + (o.objectif === 'equilibre' ? 'les comptes les plus urgents' : '<b>' + s.pourObjectif + '</b> pour votre priorité') + '</span></p>' +
+          jaugeKmHtml(lim) +
+          (lim.joursIncomplets.length ? '<p class="a-verifier-ligne">' + esc(joursIncompletsTexte(lim, s.est.jours > 1)) + '</p>' : '') +
+          '<ol class="suggestion-liste">' + liste + '</ol>' +
+          '<div class="actions"><button class="primaire grand" data-action="obj-utiliser">Utiliser cette tournée</button>' +
+          '<button data-action="obj-ajuster">Ajuster les comptes</button></div></div>'
+        : '<p class="bandeau discret">Aucun compte à voir pour cette priorité dans ce département. Choisissez une autre priorité ou un autre département.</p>') +
+      '</section>'
+    );
+  }
+  /** Ouvre le parcours avec la tournée suggérée : étape 3 (utiliser) ou étape 2 (ajuster). */
+  function ouvrirSuggestion(etape) {
+    const s = A.vue.suggestion || suggestion();
+    const o = objectif();
+    A.prep = Object.assign(nouvellePrep(), {
+      date: o.date,
+      activite: o.activite,
+      departements: new Set([s.dep, ...s.ids.map((id) => compte(id).departement)]),
+      selection: new Set(s.ids),
+    });
+    if (etape === 3) {
+      creerOuMajTournee();
+      // la suggestion annonçait déjà le nombre de jours : pas besoin de reproposer le découpage
+      if (s.est.jours > 1) {
+        const t = tournee(A.prep.tourneeId);
+        t.multiJours = true;
+        enregistrerTournee(t);
+      }
+      toast('Tournée créée : appelez les comptes pour caler les rendez-vous');
+    }
+    allerEtape(etape);
+  }
+  /** La raison la plus forte, en clair (une ligne). */
+  function raisonPrincipale(info) {
+    const a = info.aVoir;
+    if (!a || !a.est || !a.details.length) return raisonIcone('✓', 'à jour (vu ' + U.fmtAnciennete(info.derniereVisite, A.today) + ')');
+    const d = a.details[0];
+    return raisonIcone(ICONES_RAISON[d.type], d.texte) + (a.details.length > 1 ? ' <span class="meta">+ ' + (a.details.length - 1) + ' autre' + (a.details.length > 2 ? 's' : '') + '</span>' : '');
   }
 
   // ---------- étape 1 : où aller ?
@@ -480,9 +630,10 @@
             const coche = p.selection.has(c.id);
             return (
               '<li class="' + (coche ? 'choisi' : '') + '"><label><input type="checkbox" data-action="prep-compte" value="' + c.id + '"' + (coche ? ' checked' : '') + '>' +
-              '<span class="compte-corps"><span class="compte-titre">' + esc(c.raisonSociale) + '</span> ' +
-              '<span class="meta">' + esc(c.commune) + ' (' + c.departement + ') · ' + D.TYPE_LABEL[c.type] + ' · ' + (c.activites || []).map((a) => D.ACTIVITE_LABEL[a]).join(', ') + '</span><br>' +
-              raisonsHtml(i) + '</span></label>' +
+              '<span class="compte-corps"><span class="compte-ligne"><span class="compte-titre">' + esc(c.raisonSociale) + '</span>' + badgeStatut(i) +
+              (coche ? '' : '<span class="distance">' + distanceTexte(c, est) + '</span>') + '</span>' +
+              raisonsHtml(i) +
+              '<span class="meta">' + esc(c.commune) + ' (' + c.departement + ') · ' + D.TYPE_LABEL[c.type] + ' · ' + (c.activites || []).map((a) => D.ACTIVITE_LABEL[a]).join(', ') + '</span></span></label>' +
               '<button class="lien" data-action="fiche" data-id="' + c.id + '">Fiche</button></li>'
             );
           }).join('') + '</ul>'
@@ -494,6 +645,12 @@
     );
   }
 
+  /** Distance estimée d'un compte au trajet de la sélection (ou au domicile si rien n'est choisi). */
+  function distanceTexte(c, est) {
+    const coef = P().coefRoutier;
+    if (est.visites) return '≈ ' + U.fmtKm(TC.geo.distancePointPolylineKm(c, est.trajet) * coef) + ' du trajet';
+    return '≈ ' + U.fmtKm(TC.geo.haversineKm(c, est.trajet[0]) * coef) + ' de chez vous';
+  }
   /** Jauge « km par visite » : vert jusqu'au seuil d'attention, orange jusqu'au maximum, bloquant au-delà. */
   function jaugeKmHtml(lim) {
     const p = P();
@@ -530,7 +687,16 @@
     const p = A.prep;
     const com = commercial(A.profil.commercialId);
     const cands = candidatsEtape2().filter((i) => i.aVoir.est && !p.selection.has(i.compte.id));
-    const sel = [...p.selection];
+    const fin = selectionAuto(com, cands, [...p.selection]);
+    p.selection = new Set(fin);
+    toast(U.nb(fin.length, 'compte présélectionné', 'comptes présélectionnés'));
+  }
+  /**
+   * Ajoute à la sélection les candidats (dans l'ordre donné) tant que la tournée tient dans le temps disponible :
+   * une journée, deux si le premier compte est loin. Complète avec les comptes sur le trajet si trop de route.
+   */
+  function selectionAuto(com, cands, sel) {
+    sel = sel.slice();
     // une journée ; deux si le premier compte est à plus du seuil de route aller (on dort sur place)
     let cible = 1;
     const ancre = sel.length ? compte(sel[0]) : cands.length ? cands[0].compte : null;
@@ -548,9 +714,7 @@
     }
     if (!sel.length && cands.length) sel.push(cands[0].compte.id);
     // trop de route pour peu de visites : on complète avec les comptes à voir sur le trajet
-    const fin = estimer(com, sel).limites.kmBloquant ? completerSurTrajet(com, sel) : sel;
-    p.selection = new Set(fin);
-    toast(U.nb(fin.length, 'compte présélectionné', 'comptes présélectionnés'));
+    return estimer(com, sel).limites.kmBloquant ? completerSurTrajet(com, sel) : sel;
   }
 
   /** Crée ou met à jour la tournée à partir de la sélection (étape 2 → étape 3). */
@@ -697,6 +861,7 @@
         '<div class="meta">' + esc(c.commune) + ' · ' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' · ' + telLien(c.contact.telephone) + '</div>' +
         '<div class="meta">' + raisonsHtml(info) + ' · trajet ' + U.fmtKm(s.legKm) + ', ' + U.fmtDuree(s.legMin) + iconesTrajet(trajets.filter((a) => a.vers === s.index)) + '</div>' +
         (decale ? '<div class="decale">Heure convenue ' + U.fmtHeure(e.heureConfirmee) + ', heure calculée maintenant ' + U.fmtHeure(s.debutRdvMin) + ' : rappelez le client ou remettez la visite à sa place.</div>' : '') +
+        crmBoutons(c, ['rendezVous', 'mail'], { debut: k.dates[n] + 'T' + U.minToHhmm(e.confirme && e.heureConfirmee != null ? e.heureConfirmee : s.debutRdvMin), dureeMin: e.dureeMin || p.dureeRdvMin }) +
         '</div>' +
         '<label class="duree" title="Durée de la visite"><input type="number" min="15" max="480" step="15" value="' + (e.dureeMin || p.dureeRdvMin) + '" data-action="duree" data-i="' + i + '"> min</label>' +
         '<div class="boutons">' +
@@ -800,6 +965,7 @@
         '<p>' + esc(c.adresse) + ', ' + esc(c.codePostal) + ' ' + esc(c.commune) + '</p>' +
         '<p>' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' (' + esc(c.contact.fonction) + ') · ' + telLien(c.contact.telephone) + '</p>' +
         '<p class="meta">' + raisonsHtml(info) + (c.prochaineAction ? ' · À faire : ' + esc(c.prochaineAction.libelle) : '') + '</p>' +
+        '<p>' + crmBoutons(c, ['fiche']) + '</p>' +
         (v
           ? '<p class="cr-ok">✓ Compte-rendu enregistré : ' + D.RESULTAT_LABEL[v.resultat] + '</p><button data-action="cr-ouvrir" data-i="' + i + '">Modifier le compte-rendu</button>'
           : '<button class="primaire large" data-action="cr-ouvrir" data-i="' + i + '">Compte-rendu</button>') +
@@ -827,7 +993,8 @@
       '<div class="puces">' + actions.map((a) => '<button type="button" data-action="cr-puce-action" data-v="' + esc(a) + '">' + esc(a) + '</button>').join('') + '</div>' +
       '<label>Date de relance <input type="date" name="relance" id="cr-relance" value="' + esc(v && v.dateRelance ? v.dateRelance : '') + '"></label>' +
       '<div class="puces">' + relances.map((r) => '<button type="button" data-action="cr-puce-relance" data-v="' + U.isoDay(U.addDays(A.today, r[1])) + '">' + r[0] + '</button>').join('') + '</div>' +
-      '<label>Note <textarea name="note" id="cr-note" rows="3">' + esc(v && v.note ? v.note : '') + '</textarea></label>' +
+      '<label>Note <textarea name="note" id="cr-note" rows="5" autocapitalize="sentences" spellcheck="true" placeholder="Ce qui a été dit, les besoins, les suites…">' + esc(v && v.note ? v.note : '') + '</textarea></label>' +
+      '<p class="dictee"><span aria-hidden="true">🎤</span> <b>Pour dicter</b> : touchez la note, puis le micro du clavier de votre téléphone. Le texte s’écrit tout seul, il ne reste qu’à relire.</p>' +
       '<p class="aide">Enregistré sur cet appareil, même sans réseau.</p>' +
       '<div class="actions"><button type="submit" class="primaire">Enregistrer</button><button type="button" data-action="cr-fermer">Annuler</button></div>' +
       '</form>'
@@ -1122,6 +1289,9 @@
       ['dureeProspectionMin', 'Durée du créneau prospection (min)', 'number', 5],
       ['rayonProspectionKm', 'Rayon de recherche des prospects (km)', 'number', 1],
     ]],
+    ['CRM', [
+      ['urlCrm', 'Adresse du CRM (Dynamics 365)', 'url'],
+    ]],
     ['Statuts des comptes', [
       ['seuilRisqueJours', 'Client à risque : aucune visite depuis plus de (jours)', 'number', 1],
       ['seuilBaisseCAPct', '… ou baisse du CA sur 6 mois de plus de (%)', 'number', 1],
@@ -1138,7 +1308,7 @@
         '<section class="panneau"><h2>' + titre + '</h2>' + champs.map(([cle, lib, type, pas]) =>
           type === 'checkbox'
             ? '<label class="case"><input type="checkbox" id="param-' + cle + '" data-param="' + cle + '"' + (p[cle] ? ' checked' : '') + '> ' + lib + '</label>'
-            : '<label class="param">' + lib + ' <input type="' + type + '" id="param-' + cle + '" data-param="' + cle + '" value="' + esc(p[cle]) + '"' + (pas ? ' step="' + pas + '" min="0"' : '') + '></label>').join('') +
+            : '<label class="param">' + lib + ' <input type="' + type + '" id="param-' + cle + '" data-param="' + cle + '" value="' + esc(p[cle]) + '"' + (pas ? ' step="' + pas + '" min="0"' : '') + (type === 'url' ? ' placeholder="https://nom-instance.crm4.dynamics.com"' : '') + '></label>').join('') +
         '</section>').join('') +
       '<section class="panneau"><h2>Données de démonstration</h2><p class="aide">Données fictives générées le ' + U.fmtDate(A.data.dateDonnees) +
       '. Les modifications sont stockées dans ce navigateur uniquement.</p>' +
@@ -1153,7 +1323,7 @@
       const n = parseFloat(el.value);
       if (!isFinite(n) || n < 0) return;
       p[cle] = n;
-    } else if (el.value) p[cle] = el.value;
+    } else if (el.value || el.type === 'url') p[cle] = el.value.trim();
     A.data.parametres = p;
     TC.dataService.saveParametres(p);
     indexer();
@@ -1175,6 +1345,7 @@
       '<div class="titre-ligne"><h2>' + esc(c.raisonSociale) + '</h2><button class="fermer" data-action="fermer-fiche" aria-label="Fermer">✕</button></div>' +
       '<p>' + badgeStatut(info) + ' <span class="badge" style="--c:#3d4f66">' + (c.nature === 'client' ? 'Client' : 'Prospect') + ' · ' + D.TYPE_LABEL[c.type] + '</span>' +
       ' <span class="badge" style="--c:#3d4f66">Potentiel ' + D.POTENTIEL_LABEL[c.potentiel] + '</span></p>' +
+      '<p>' + crmBoutons(c, ['fiche', 'rendezVous', 'mail']) + '</p>' +
       '<p><b>Activités :</b> ' + esc((c.activites || []).map((a) => D.ACTIVITE_LABEL[a]).join(', ')) + '</p>' +
       '<p><b>À voir :</b> ' + raisonsHtml(info) + '</p>' +
       '<div class="fiche-grille"><div><h3>Contact</h3><p>' + esc(c.contact.prenom + ' ' + c.contact.nom) + ' · ' + esc(c.contact.fonction) + '<br>' +
@@ -1277,6 +1448,12 @@
     const t = A.prep && A.prep.tourneeId ? tournee(A.prep.tourneeId) : null;
     const i = el.dataset.i != null ? Number(el.dataset.i) : null;
     switch (a) {
+      case 'obj-utiliser':
+        ouvrirSuggestion(3);
+        break;
+      case 'obj-ajuster':
+        ouvrirSuggestion(2);
+        break;
       case 'prep-nouvelle':
         A.prep = nouvellePrep();
         render();
@@ -1458,6 +1635,14 @@
     const a = el.dataset.action;
     const t = A.prep && A.prep.tourneeId ? tournee(A.prep.tourneeId) : null;
     switch (a) {
+      case 'obj-objectif':
+      case 'obj-activite':
+      case 'obj-departement':
+        changerObjectif(a.slice(4), el.value);
+        break;
+      case 'obj-date':
+        if (el.value) changerObjectif('date', el.value);
+        break;
       case 'prep-dep':
         el.checked ? A.prep.departements.add(el.value) : A.prep.departements.delete(el.value);
         render();
