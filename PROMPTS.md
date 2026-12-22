@@ -179,3 +179,39 @@ oui
 ## 2026-12-15
 
 oui
+
+
+## 2026-12-22
+
+résume moi les points clés de ces cours de vibe coding, avec l'objectif de préparer la session notée
+
+
+## 2026-12-22
+
+corrige ce qui doit être corrigé. 
+ensuite résume moi le cours pour que je comprenne bien tous les éléments
+propose moi un plan pour la présentation
+
+
+## 2026-12-22
+
+je ne comprends pas le choix expliqué, expliqu emoi simplement et sans être trop technique
+recommande moi le prompt à présenter
+
+
+## 2026-12-22
+
+que veut dire "sans bibliothèque" ?
+
+
+## 2026-12-22
+
+fais moi la présentation PPT, avec le lien vers l'appli (il me semble qu'on ne l'a pas encore publiée en cours, dis moi si j'ai raté une consigne). utilise le design system Jeremias
+
+- fais en français
+
+- pourquoi refaire un nouveau projet, normalement ici j'ai déjà l'index. la mise en ligne est prévue pour la dernière seance dans le document 1
+
+- fais moi étape par étape la publication
+
+- oui, je ne vois pas add new

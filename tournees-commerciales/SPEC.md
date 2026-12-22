@@ -6,7 +6,7 @@ Aider les commerciaux terrain de Jeremias France (installateurs, fumistes, burea
 
 Le retour sur la version précédente : elle était trop complexe, on ne savait pas par où commencer ni comment choisir les comptes à voir, et la direction n'avait pas de pilotage.
 
-Itération actuelle : un prototype de démonstration, avec des données fictives et aucun service externe.
+Itération actuelle : un prototype de démonstration, avec des données fictives enregistrées dans Supabase (ou dans le navigateur si la base n'est pas configurée). Services externes limités au fond de carte IGN et à Supabase ; le CRM n'est ouvert que par des liens directs.
 
 ## Utilisateurs
 
@@ -105,6 +105,7 @@ Pas de rouge sur cet écran : la couleur sert uniquement à la comparaison avec 
 ## Hors périmètre et limites
 
 - Hors périmètre : mode hors ligne complet, échange de données avec le CRM (seuls des liens directs existent), authentification.
+- Sans authentification, la base ne sait pas qui écrit : toute personne qui a l'adresse de l'application peut lire et ajouter, et modifier ou supprimer les tournées et les contacts. Acceptable uniquement avec des données fictives ; avec des données réelles, il faudra des comptes (Supabase Auth) et des règles par commercial.
 - Les identifiants CRM des comptes de démonstration sont fictifs : les liens n'ouvrent une vraie fiche qu'avec les données réelles.
 - Le vol d'oiseau sous-estime les trajets en relief, autour des estuaires (seules la Gironde et la Loire sont signalées) et vers la Corse (ferry signalé, mais non compté).
 - Les comptes sont positionnés au centre de leur commune.
