@@ -215,3 +215,19 @@ fais moi la présentation PPT, avec le lien vers l'appli (il me semble qu'on ne 
 - fais moi étape par étape la publication
 
 - oui, je ne vois pas add new
+
+- guide moi pour trouver add new sur vercel bureau
+
+- je suis sur la version de bureau pas sur le web
+
+- [capture d'écran de VS Code envoyée, sans texte]
+
+- Je ne trouve pas root directory
+
+- voici ma vue [capture : réglages du dépôt GitHub]
+
+- [capture : Vercel, Project Settings > Build and Deployment > Root Directory]
+
+- https://vibecoding-eva-b2cd.vercel.app/
+
+- sauvergarde tout ce qu'il faut je reviendrais avec des modifications dans la présentation
